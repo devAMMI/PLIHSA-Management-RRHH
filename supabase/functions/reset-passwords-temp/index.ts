@@ -19,21 +19,7 @@ Deno.serve(async (req: Request) => {
       { auth: { autoRefreshToken: false, persistSession: false } }
     );
 
-    const usersToFix = [
-      { id: "662a5008-403f-4850-bc57-26c0c9e79635", email: "gerardo.mendoza@plihsa.com", full_name: "Gerardo Mendoza" },
-    ];
-
-    const results = [];
-
-    for (const u of usersToFix) {
-      const { error: updateErr } = await supabaseAdmin.auth.admin.updateUserById(u.id, {
-        password: "Temporal2026",
-        email_confirm: true,
-      });
-      results.push({ email: u.email, action: "updated", success: !updateErr, error: updateErr?.message });
-    }
-
-    return new Response(JSON.stringify({ results }), {
+    return new Response(JSON.stringify({ message: "No active reset tasks" }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   } catch (err: any) {

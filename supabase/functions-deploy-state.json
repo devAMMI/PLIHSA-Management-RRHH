@@ -1,0 +1,25 @@
+{
+  "projectId": "64072228",
+  "functions": {
+    "create-admin-user": {
+      "hasChanged": false,
+      "hash": "6dfea4d8026da4b3f65ff7a4d8f447c3cde493989e0884ae4deb6a46acac84c9"
+    },
+    "execute-sql": {
+      "hasChanged": false,
+      "hash": "84f64ce17ee9a8124ae1911b0e4cc3f19a2c53d92cd3c92586273f0e5df24b4e"
+    },
+    "manage-users": {
+      "hasChanged": false,
+      "hash": "c80015b9a76f2a074e63092d0a0393ac6de4d2f43bcfa06af6ababecc28d47d4"
+    },
+    "reset-passwords-temp": {
+      "hasChanged": false,
+      "hash": "2e804e9a0104b0e03572dab5377e80f941104fbb45a6d629a08375e79e4b032e"
+    },
+    "send-email": {
+      "hasChanged": false,
+      "hash": "85bd69916788ea1b6121e0464055931afd88759cba9eb8db0c717165c833e729"
+    }
+  }
+}
