@@ -16,7 +16,7 @@ export function Sidebar({ currentView, onViewChange }: SidebarProps) {
     { id: 'dashboard', label: 'Dashboard', icon: Home },
     { id: 'employees', label: 'Empleados', icon: Users },
     { id: 'system-users', label: 'Usuarios', icon: Shield, requiredRoles: ['superadmin', 'admin'] },
-    { id: 'goal-definition-enero', label: 'Definición de Metas', icon: null, phaseNumber: 1, requiredRoles: ['superadmin', 'admin', 'rrhh', 'manager', 'jefe'] },
+    { id: 'goal-definition-enero', label: 'Definición de metas', icon: null, phaseNumber: 1, requiredRoles: ['superadmin', 'admin', 'rrhh', 'manager', 'jefe'] },
     { id: 'evaluacion-junio-v2', label: 'Revisión de Metas', icon: null, phaseNumber: 2, requiredRoles: ['superadmin', 'admin', 'rrhh', 'manager', 'jefe'] },
     { id: 'evaluacion-final', label: 'Evaluación Final', icon: null, phaseNumber: 3, requiredRoles: ['superadmin', 'admin', 'rrhh', 'manager', 'jefe'] },
     { id: 'evaluation-admin-enero', label: 'Evaluación Administrativa', icon: ClipboardCheck, requiredRoles: ['superadmin', 'rrhh', 'manager'] },

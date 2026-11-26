@@ -375,7 +375,7 @@ export function Dashboard() {
         <KPICard
           icon={<Target className="w-5 h-5 text-emerald-600" />}
           iconBg="bg-emerald-50"
-          label="Definición de Metas"
+          label="Definición de metas"
           value={goalStats.loading ? '—' : goalStats.admin.total + goalStats.operative.total}
           sub={goalStats.loading ? '' : `${goalStats.admin.finalized + goalStats.operative.finalized} finalizadas`}
           accent="text-emerald-600"
@@ -410,7 +410,7 @@ export function Dashboard() {
             <div className="flex items-center gap-3">
               <div className="w-8 h-8 rounded-full bg-emerald-600 text-white text-sm font-bold flex items-center justify-center flex-shrink-0 shadow-sm">1</div>
               <div>
-                <h4 className="text-sm font-semibold text-slate-800">Definición de Metas</h4>
+                <h4 className="text-sm font-semibold text-slate-800">Definición de metas</h4>
                 <p className="text-xs text-slate-400">Enero — Febrero</p>
               </div>
             </div>

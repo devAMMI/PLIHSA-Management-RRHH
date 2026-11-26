@@ -61,7 +61,7 @@ export function GoalDefinitionsHome() {
               alt="PLIHSA Logo"
               className="w-16 h-16 object-contain mr-4"
             />
-            <h1 className="text-4xl font-bold text-slate-800">Definición de Metas</h1>
+            <h1 className="text-4xl font-bold text-slate-800">Definición de metas</h1>
           </div>
 
           <div className="max-w-3xl mx-auto text-center">

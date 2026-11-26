@@ -86,7 +86,7 @@ function AppContent() {
       case 'sql-executor':
         return 'SQL Evaluaciones';
       case 'goal-definition-enero':
-        return 'Definición de Metas';
+        return 'Definición de metas';
       case 'goal-definitions-list':
         return 'Definiciones de Metas Guardadas';
       case 'evaluacion-junio-v2':
