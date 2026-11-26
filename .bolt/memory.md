@@ -19,12 +19,14 @@
 ## Decisions, constraints & rationale
 
 - Auth model: role-based with `superadmin` as the highest privilege tier.
-- Known superadmin account: `kenneth@plihsa.com` (role: `superadmin`), has total access to all system functions.
+- Backend: Supabase (Auth + database). User creation is a two-step process: register in Supabase Auth, then insert into the system users table with role assignment.
+- Known superadmin accounts:
+  - `kenneth@plihsa.com` (role: `superadmin`), total access to all system functions.
+  - `jorge.castillo@plihsa.com` (role: `superadmin`, password: `Zerreitug@15`), total access, created to match Kenneth's privileges.
 - Framework constraint: Vite + React; no additional UI theme or icon libraries beyond Lucide React unless necessary.
 
 ## Open questions & assumptions
 
 - Full set of roles beyond `superadmin` is unknown (e.g., admin, user, editor).
-- Authentication mechanism (JWT, sessions, OAuth, etc.) not yet confirmed.
-- Backend/database layer details not yet inferred.
-- Whether the superadmin credentials are seeded, env-configured, or created via a setup script is unknown.
+- Whether superadmin credentials are seeded, env-configured, or created manually via Supabase + DB inserts is partially resolved — at least some are created manually.
+- Exact schema of the system users table (column names, role field name) not yet inferred.
