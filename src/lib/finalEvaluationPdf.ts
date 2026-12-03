@@ -260,7 +260,8 @@ function drawRatingScale(doc: jsPDF, y: number): number {
 }
 
 function drawGoalBlocks(doc: jsPDF, data: FinalEvaluationPdfData, y: number): number {
-  let cursor = sectionTitle(doc, y, 'EVALUACION METAS INDIVIDUALES (Valor 60%)', true);
+  let cursor = ensureSpace(doc, y, 67);
+  cursor = sectionTitle(doc, cursor, 'EVALUACION METAS INDIVIDUALES (Valor 60%)', true);
   const colA = 44;
   const colB = 60;
   const colC = CW - colA - colB;
@@ -327,7 +328,8 @@ function drawGoalBlocks(doc: jsPDF, data: FinalEvaluationPdfData, y: number): nu
 }
 
 function drawCompetenciesPage(doc: jsPDF, data: FinalEvaluationPdfData, y: number): number {
-  let cursor = sectionTitle(doc, y, 'EVALUACION COMPETENCIAS CONDUCTUALES Y HABILIDADES TECNICAS (40%)', true);
+  let cursor = ensureSpace(doc, y, 37);
+  cursor = sectionTitle(doc, cursor, 'EVALUACION COMPETENCIAS CONDUCTUALES Y HABILIDADES TECNICAS (40%)', true);
   const colA = 44;
   const colB = 60;
   const colC = CW - colA - colB;
@@ -388,7 +390,8 @@ function drawCompetenciesPage(doc: jsPDF, data: FinalEvaluationPdfData, y: numbe
 }
 
 function drawSummaryPage(doc: jsPDF, data: FinalEvaluationPdfData, y: number): number {
-  let cursor = sectionTitle(doc, y, 'RESUMEN FINAL DE DESEMPEÑO', true);
+  let cursor = ensureSpace(doc, y, 25);
+  cursor = sectionTitle(doc, cursor, 'RESUMEN FINAL DE DESEMPEÑO', true);
   const labelW = 46;
 
   const summaryRow = (label: string, value: string) => {
