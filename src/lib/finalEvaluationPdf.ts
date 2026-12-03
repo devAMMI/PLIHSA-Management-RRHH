@@ -29,6 +29,7 @@ export interface FinalEvaluationPdfData {
   employeeSummary: string;
   managerSummary: string;
   developmentPlans: { number: number; need: string; action: string; period: string; followup: string }[];
+  signatures: { manager: string; managerDate: string; employee: string; employeeDate: string; hr: string; hrDate: string };
 }
 
 function fmtDate(iso: string): string {
@@ -482,6 +483,38 @@ function drawDevelopmentPlanSection(doc: jsPDF, data: FinalEvaluationPdfData, y:
   return cursor;
 }
 
+function drawSignaturesSection(doc: jsPDF, data: FinalEvaluationPdfData, y: number): number {
+  const labelW = 58;
+  const signatureW = 78;
+  const dateLabelW = 25;
+  const dateW = CW - labelW - signatureW - dateLabelW;
+  let cursor = ensureSpace(doc, y, 55);
+  cursor += sectionTitle(doc, cursor, 'FIRMAS');
+
+  const rows: [string, string, string][] = [
+    ['Firma del Jefe Inmediato', data.signatures.manager, data.signatures.managerDate],
+    ['Firma del Colaborador', data.signatures.employee, data.signatures.employeeDate],
+    ['Firma de Recursos Humanos', data.signatures.hr, data.signatures.hrDate],
+  ];
+  rows.forEach(([label, signature, date]) => {
+    const h = Math.max(
+      14,
+      heightOf(wrap(doc, label, labelW, 7.5).length, 14, 7.5),
+      heightOf(wrap(doc, signature, signatureW, 7.5).length, 14, 7.5),
+      heightOf(wrap(doc, 'Fecha', dateLabelW, 7.5).length, 14, 7.5),
+      heightOf(wrap(doc, fmtDate(date), dateW, 7.5).length, 14, 7.5),
+    );
+    cursor = ensureSpace(doc, cursor, h);
+    cell(doc, M, cursor, labelW, label, { bg: BLUE, color: [255, 255, 255], fontSize: 7.5, minH: h, explicitH: h });
+    cell(doc, M + labelW, cursor, signatureW, signature, { fontSize: 7.5, minH: h, explicitH: h });
+    cell(doc, M + labelW + signatureW, cursor, dateLabelW, 'Fecha', { bg: BLUE, color: [255, 255, 255], align: 'center', fontSize: 7.5, minH: h, explicitH: h });
+    cell(doc, M + labelW + signatureW + dateLabelW, cursor, dateW, fmtDate(date), { fontSize: 7.5, align: 'center', minH: h, explicitH: h });
+    cursor += h;
+  });
+
+  return cursor;
+}
+
 export async function generateFinalEvaluationPdf(data: FinalEvaluationPdfData): Promise<Blob> {
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'letter' });
   const logo = await loadLogo();
@@ -492,6 +525,7 @@ export async function generateFinalEvaluationPdf(data: FinalEvaluationPdfData): 
   y = drawGoalsSection(doc, data.goals, y);
   drawCompetenciesSection(doc, data);
   const summaryY = drawSummarySection(doc, data);
-  drawDevelopmentPlanSection(doc, data, summaryY);
+  const developmentY = drawDevelopmentPlanSection(doc, data, summaryY);
+  drawSignaturesSection(doc, data, developmentY);
   return doc.output('blob');
 }
