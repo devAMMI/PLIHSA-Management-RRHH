@@ -22,6 +22,7 @@ export interface FinalEvaluationPdfData {
   tenure: { years: number; months: number };
   manager: string;
   evaluationDate: string;
+  goals: { number: number; description: string; result: string; score: string; managerComments: string; employeeComments: string }[];
 }
 
 function fmtDate(iso: string): string {
@@ -256,12 +257,108 @@ function drawRatingScale(doc: jsPDF, y: number): number {
   return y + totalH;
 }
 
+function criterionLabel(score: string): string {
+  const value = Number(score);
+  if (!value) return 'Seleccione una calificación para mostrar el criterio.';
+  if (value === 10) return 'Excede Expectativas';
+  if (value >= 8) return 'Cumple Expectativas';
+  if (value >= 6) return 'Desempeño a Mejorar';
+  return 'Debajo de Expectativas';
+}
+
+function ensureSpace(doc: jsPDF, y: number, needed: number): number {
+  if (y + needed > PAGE_H - M) {
+    doc.addPage();
+    doc.setPage(doc.getNumberOfPages());
+    return M;
+  }
+  return y;
+}
+
+function sectionTitle(doc: jsPDF, y: number, text: string): number {
+  return cell(doc, M, y, CW, text, { bg: BLUE, color: [255, 255, 255], bold: true, fontSize: 8.5, align: 'center', minH: 7, explicitH: 7 });
+}
+
+function drawGoalsSection(doc: jsPDF, goals: FinalEvaluationPdfData['goals'], y: number): number {
+  const colA = 44;
+  const colB = 60;
+  const colC = CW - colA - colB;
+  const labelsA = ['Calificación Escala Numérica', 'Calificación según el criterio de la escala', 'Comentarios Jefe Inmediato', 'Comentarios del Colaborador'];
+  let cursor = ensureSpace(doc, y, 67);
+  cursor += sectionTitle(doc, cursor, 'EVALUACION METAS INDIVIDUALES (Valor 60%)');
+
+  goals.forEach((goal) => {
+    const scoreText = goal.score ? `:  ${goal.score}` : '';
+    const criterion = criterionLabel(goal.score);
+    const h1 = heightOf(wrap(doc, `Puntaje de la meta ${goal.number}${scoreText}`, colB, 8).length, 8, 8);
+    const h2 = heightOf(wrap(doc, criterion, colB, 7.5).length, 8, 7.5);
+    const h3 = heightOf(wrap(doc, goal.managerComments, colB, 7.5).length, 14, 7.5);
+    let h4 = heightOf(wrap(doc, goal.employeeComments, colB, 7.5).length, 14, 7.5);
+    const hMeta = 8;
+    const resultText = goal.result ? `Medición y Resultados:\n${goal.result}` : 'Medición y Resultados:';
+    const descriptionText = goal.description ? `Descripción de la meta\n${goal.description}` : 'Descripción de la meta';
+    const hRes = Math.max(24, heightOf(wrap(doc, resultText, colC, 7.5).length, 24, 7.5) + 4);
+    let hDesc = Math.max(18, heightOf(wrap(doc, descriptionText, colC, 7.5).length, 18, 7.5) + 4);
+    const leftTotal = h1 + h2 + h3 + h4;
+    const rightTotal = hMeta + hRes + hDesc;
+    if (rightTotal > leftTotal) h4 += rightTotal - leftTotal;
+    if (leftTotal > rightTotal) hDesc += leftTotal - rightTotal;
+    const blockH = Math.max(h1 + h2 + h3 + h4, hMeta + hRes + hDesc);
+    cursor = ensureSpace(doc, cursor, blockH);
+
+    let rowY = cursor;
+    [h1, h2, h3, h4].forEach((height, index) => {
+      cell(doc, M, rowY, colA, labelsA[index], { bg: BLUE, color: [255, 255, 255], bold: true, fontSize: 7.5, minH: height, explicitH: height });
+      rowY += height;
+    });
+
+    rowY = cursor;
+    cell(doc, M + colA, rowY, colB, `Puntaje de la meta ${goal.number}${scoreText}`, { bold: true, fontSize: 8, minH: h1, explicitH: h1 });
+    rowY += h1;
+    cell(doc, M + colA, rowY, colB, criterion, { fontSize: 7.5, minH: h2, explicitH: h2 });
+    rowY += h2;
+    cell(doc, M + colA, rowY, colB, goal.managerComments, { fontSize: 7.5, minH: h3, explicitH: h3 });
+    rowY += h3;
+    cell(doc, M + colA, rowY, colB, goal.employeeComments, { fontSize: 7.5, minH: h4, explicitH: h4 });
+
+    rowY = cursor;
+    cell(doc, M + colA + colB, rowY, colC, `Meta\nNo. ${goal.number}`, { bg: BLUE, color: [255, 255, 255], bold: true, align: 'center', fontSize: 8, minH: hMeta, explicitH: hMeta });
+    rowY += hMeta;
+    cell(doc, M + colA + colB, rowY, colC, resultText, { fontSize: 7.5, minH: hRes, explicitH: hRes });
+    rowY += hRes;
+    cell(doc, M + colA + colB, rowY, colC, descriptionText, { fontSize: 7.5, minH: hDesc, explicitH: hDesc });
+    cursor += blockH;
+  });
+
+  const scored = goals.filter((goal) => goal.score !== '');
+  const total = scored.reduce((sum, goal) => sum + Number(goal.score), 0);
+  const average = scored.length ? (total / scored.length).toFixed(1) : '0';
+  const valueW = 30;
+  const totalsRows: [string, string][] = [
+    ['Suma de Calificación Evaluación de Metas', String(total)],
+    ['Promedio de Calificación Evaluación de Metas', average],
+  ];
+  totalsRows.forEach(([label, value]) => {
+    const h = Math.max(
+      8,
+      heightOf(wrap(doc, label, CW - valueW, 7.5).length, 8, 7.5),
+      heightOf(wrap(doc, value, valueW, 8).length, 8, 8),
+    );
+    cell(doc, M, cursor, CW - valueW, label, { bg: BLUE, color: [255, 255, 255], bold: true, fontSize: 7.5, minH: h, explicitH: h });
+    cell(doc, M + CW - valueW, cursor, valueW, value, { bg: GRAY, fontSize: 8, align: 'center', minH: h, explicitH: h });
+    cursor += h;
+  });
+
+  return cursor;
+}
+
 export async function generateFinalEvaluationPdf(data: FinalEvaluationPdfData): Promise<Blob> {
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'letter' });
   const logo = await loadLogo();
   doc.setPage(1);
   let y = drawHeader(doc, data, logo);
   y = drawInfoSection(doc, data, y);
-  drawRatingScale(doc, y);
+  y = drawRatingScale(doc, y);
+  drawGoalsSection(doc, data.goals, y);
   return doc.output('blob');
 }
