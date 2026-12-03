@@ -23,15 +23,18 @@ export async function generatePDF(elementId: string, fileName: string): Promise<
         return;
       }
       if (index > 0) pdf.addPage();
-      const pageWidth = pdf.internal.pageSize.getWidth();
-      const pageHeight = pdf.internal.pageSize.getHeight();
+      const margin = 10; // mm, margen blanco estándar
+      const pageWidth = pdf.internal.pageSize.getWidth() - margin * 2;
+      const pageHeight = pdf.internal.pageSize.getHeight() - margin * 2;
       const scale = Math.min(pageWidth / canvas.width, pageHeight / canvas.height);
       const imageWidth = canvas.width * scale;
       const imageHeight = canvas.height * scale;
+      const x = margin + (pageWidth - imageWidth) / 2;
+      const y = margin + (pageHeight - imageHeight) / 2;
       try {
-        pdf.addImage(canvas, 'PNG', 0, 0, imageWidth, imageHeight);
+        pdf.addImage(canvas, 'PNG', x, y, imageWidth, imageHeight);
       } catch {
-        pdf.addImage(canvas.toDataURL('image/png'), 'PNG', 0, 0, imageWidth, imageHeight);
+        pdf.addImage(canvas.toDataURL('image/png'), 'PNG', x, y, imageWidth, imageHeight);
       }
     });
 
@@ -100,8 +103,9 @@ function expandFieldsForCapture(root: HTMLElement): { expanded: ExpandedField[];
 
   root.querySelectorAll<HTMLSelectElement>('select').forEach((select) => {
     const computed = window.getComputedStyle(select);
+    const value = select.selectedOptions[0]?.textContent || '';
     const replacement = document.createElement('div');
-    replacement.textContent = select.selectedOptions[0]?.textContent || '';
+    replacement.textContent = value ? `: ${value}` : '';
     replacement.style.cssText = select.style.cssText;
     replacement.style.display = 'inline';
     replacement.style.font = computed.font;
