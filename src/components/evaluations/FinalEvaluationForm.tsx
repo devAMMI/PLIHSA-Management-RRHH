@@ -281,19 +281,6 @@ export function FinalEvaluationForm({ employeeType, evaluationId = null, onBack 
         tenure,
         manager,
         evaluationDate,
-        goals,
-        competencies,
-        competencyManagerComments,
-        competencyEmployeeComments,
-        employeeSummary,
-        managerSummary,
-        totalGoals: totalScore,
-        averageGoals: averageScore,
-        totalCompetencies: totalCompetencyScore,
-        averageCompetencies: averageCompetencyScore,
-        finalScore: finalPerformanceScore,
-        developmentPlans,
-        signatures,
       });
       downloadBlob(pdfBlob, fileName);
       setMessage('Evaluación guardada y PDF generado correctamente.')
