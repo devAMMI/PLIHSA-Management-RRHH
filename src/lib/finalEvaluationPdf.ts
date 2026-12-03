@@ -462,16 +462,14 @@ function drawSummaryPage(doc: jsPDF, data: FinalEvaluationPdfData, y: number): n
   return cursor;
 }
 
-export async function generateFinalEvaluationPdf(data: FinalEvaluationPdfData, fileName: string): Promise<Blob> {
+export async function generateFinalEvaluationPdf(data: FinalEvaluationPdfData): Promise<Blob> {
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'letter' });
   const logo = await loadLogo();
 
   let y = drawHeader(doc, data, logo);
   y = drawInfoSection(doc, data, y);
   y = drawRatingScale(doc, y);
-  doc.addPage();
-
-  y = drawGoalBlocks(doc, data, M);
+  y = drawGoalBlocks(doc, data, y);
   doc.addPage();
 
   y = drawCompetenciesPage(doc, data, M);
