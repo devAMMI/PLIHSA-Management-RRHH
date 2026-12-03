@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { CheckCircle, ChevronLeft, Clock, Download, FileText, Save, Upload, User } from 'lucide-react';
 import { FinalEvaluationSignedUpload } from './FinalEvaluationSignedUpload';
 import { supabase } from '../../lib/supabase';
-import { generatePDF, downloadBlob } from '../../lib/pdfExport';
+import { generateFinalEvaluationPdf } from '../../lib/finalEvaluationPdf';
+import { downloadBlob } from '../../lib/pdfExport';
 import { useAuth } from '../../contexts/AuthContext';
 import { useCompany } from '../../contexts/CompanyContext';
 import { calculateWorkSeniority } from '../../lib/seniority';
@@ -270,8 +271,30 @@ export function FinalEvaluationForm({ employeeType, evaluationId = null, onBack 
       }
 
       const fileName = `Evaluacion_Final_${employeeType === 'administrativo' ? 'Administrativo' : 'Operativo'}.pdf`;
-      const pdfBlob = await generatePDF('final-evaluation-document', fileName);
-      if (!pdfBlob) throw new Error('No se pudo generar el PDF.');
+      const pdfBlob = await generateFinalEvaluationPdf({
+        employeeType,
+        employeeName: selectedEmployee ? `${selectedEmployee.first_name} ${selectedEmployee.last_name}` : '',
+        position,
+        department,
+        subDepartment,
+        hireDate,
+        tenure,
+        manager,
+        evaluationDate,
+        goals,
+        competencies,
+        competencyManagerComments,
+        competencyEmployeeComments,
+        employeeSummary,
+        managerSummary,
+        totalGoals,
+        averageGoals,
+        totalCompetencies,
+        averageCompetencies,
+        finalScore: finalPerformanceScore,
+        developmentPlans,
+        signatures,
+      }, fileName);
       downloadBlob(pdfBlob, fileName);
       setMessage('Evaluación guardada y PDF generado correctamente.')
       setMessageType('success');
