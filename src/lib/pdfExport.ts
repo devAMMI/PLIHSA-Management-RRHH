@@ -36,6 +36,63 @@ export async function generatePDF(elementId: string, fileName: string): Promise<
   }
 }
 
+interface ExpandedField {
+  textarea: HTMLTextAreaElement;
+  height: string;
+}
+
+interface WrappedInput {
+  input: HTMLInputElement;
+  wrapper: HTMLDivElement;
+  display: string;
+}
+
+function expandFieldsForCapture(root: HTMLElement): { expanded: ExpandedField[]; wrapped: WrappedInput[] } {
+  const expanded: ExpandedField[] = [];
+  const wrapped: WrappedInput[] = [];
+
+  root.querySelectorAll<HTMLTextAreaElement>('textarea').forEach((textarea) => {
+    expanded.push({ textarea, height: textarea.style.height });
+    textarea.style.height = 'auto';
+    textarea.style.height = `${textarea.scrollHeight}px`;
+    textarea.style.overflow = 'visible';
+  });
+
+  root.querySelectorAll<HTMLInputElement>('input').forEach((input) => {
+    if (input.type === 'date' || input.type === 'checkbox' || input.type === 'radio') return;
+    if (input.scrollWidth <= input.clientWidth + 2) return;
+    const computed = window.getComputedStyle(input);
+    const replacement = document.createElement('div');
+    replacement.textContent = input.value;
+    replacement.className = input.className;
+    replacement.style.cssText = input.style.cssText;
+    replacement.style.whiteSpace = 'normal';
+    replacement.style.wordBreak = 'break-word';
+    replacement.style.minHeight = '36px';
+    replacement.style.lineHeight = '20px';
+    replacement.style.padding = computed.padding;
+    replacement.style.font = computed.font;
+    replacement.style.color = computed.color;
+    replacement.style.backgroundColor = computed.backgroundColor;
+    input.parentElement?.insertBefore(replacement, input);
+    wrapped.push({ input, wrapper: replacement, display: input.style.display });
+    input.style.display = 'none';
+  });
+
+  return { expanded, wrapped };
+}
+
+function restoreFields({ expanded, wrapped }: { expanded: ExpandedField[]; wrapped: WrappedInput[] }) {
+  expanded.forEach(({ textarea, height }) => {
+    textarea.style.height = height;
+    textarea.style.overflow = '';
+  });
+  wrapped.forEach(({ input, wrapper, display }) => {
+    input.style.display = display;
+    wrapper.remove();
+  });
+}
+
 async function renderExplicitPages(element: HTMLElement, pages: HTMLElement[]): Promise<HTMLCanvasElement[]> {
   const originalRootStyle = { display: element.style.display, width: element.style.width, maxWidth: element.style.maxWidth, margin: element.style.margin };
   const ignoredElements = Array.from(element.querySelectorAll<HTMLElement>('[data-html2canvas-ignore="true"]'));
@@ -52,6 +109,8 @@ async function renderExplicitPages(element: HTMLElement, pages: HTMLElement[]): 
   headerInputs.forEach((input) => { input.style.minHeight = '36px'; input.style.lineHeight = '20px'; input.style.padding = '8px 12px'; });
   logoImages.forEach((image) => { image.style.opacity = '1'; image.style.visibility = 'visible'; });
 
+  const expandedFields = expandFieldsForCapture(element);
+
   try {
     const canvases: HTMLCanvasElement[] = [];
     for (const page of pages) {
@@ -60,6 +119,7 @@ async function renderExplicitPages(element: HTMLElement, pages: HTMLElement[]): 
     }
     return canvases;
   } finally {
+    restoreFields(expandedFields);
     element.style.display = originalRootStyle.display;
     element.style.width = originalRootStyle.width;
     element.style.maxWidth = originalRootStyle.maxWidth;
