@@ -138,8 +138,8 @@ async function loadLogo(): Promise<{ dataUrl: string; ratio: number } | null> {
 }
 
 function drawHeader(doc: jsPDF, data: FinalEvaluationPdfData, logo: { dataUrl: string; ratio: number } | null): number {
-  const logoW = 40;
-  const titleW = 100;
+  const logoW = 30;
+  const titleW = 128;
   const metaW = CW - logoW - titleW;
   const metaRows = ['Código: PL-RH-P-002-F02', 'Versión: 01', 'Fecha de Revisión: 09/07/2025'];
   const rowH = 8;
@@ -178,7 +178,7 @@ function drawHeader(doc: jsPDF, data: FinalEvaluationPdfData, logo: { dataUrl: s
 }
 
 function drawInfoSection(doc: jsPDF, data: FinalEvaluationPdfData, y: number): number {
-  const labelW = 50;
+  const labelW = 39;
   const halfW = (CW - labelW * 2) / 2;
   let cursor = y;
 
@@ -213,10 +213,11 @@ function drawInfoSection(doc: jsPDF, data: FinalEvaluationPdfData, y: number): n
   const tenureRowH = Math.max(14, heightOf(wrap(doc, 'Fecha de Antigüedad (Día | Mes | Año)', labelW, 7.5).length, 14, 7.5));
   cell(doc, M, cursor, labelW, 'Fecha de Antigüedad (Día | Mes | Año)', { bg: BLUE, color: [255, 255, 255], bold: true, fontSize: 7.5, minH: tenureRowH, explicitH: tenureRowH });
   cell(doc, M + labelW, cursor, halfW, fmtDate(data.hireDate), { bg: GRAY, fontSize: 8.5, minH: tenureRowH, explicitH: tenureRowH });
-  const tenureLabelW = 34;
   const tenureX = M + labelW + halfW;
+  const tenureTotalW = CW - labelW - halfW;
+  const tenureValueW = 26;
+  const tenureLabelW = tenureTotalW - tenureValueW;
   cell(doc, tenureX, cursor, tenureLabelW, 'Tiempo en la posición actual:', { bg: BLUE, color: [255, 255, 255], bold: true, fontSize: 7.5, minH: tenureRowH, explicitH: tenureRowH });
-  const tenureValueW = halfW - tenureLabelW;
   const half = tenureValueW / 2;
   cell(doc, tenureX + tenureLabelW, cursor, half, `Año  ${data.tenure.years}`, { bg: GRAY, fontSize: 8, align: 'center', minH: tenureRowH, explicitH: tenureRowH });
   cell(doc, tenureX + tenureLabelW + half, cursor, half, `Meses  ${data.tenure.months}`, { bg: GRAY, fontSize: 8, align: 'center', minH: tenureRowH, explicitH: tenureRowH });
@@ -459,7 +460,9 @@ export async function generateFinalEvaluationPdf(data: FinalEvaluationPdfData, f
   let y = drawHeader(doc, data, logo);
   y = drawInfoSection(doc, data, y);
   y = drawRatingScale(doc, y);
-  y = drawGoalBlocks(doc, data, y);
+  doc.addPage();
+
+  y = drawGoalBlocks(doc, data, M);
   doc.addPage();
 
   y = drawCompetenciesPage(doc, data, M);
