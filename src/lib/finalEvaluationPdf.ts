@@ -28,6 +28,7 @@ export interface FinalEvaluationPdfData {
   competencyEmployeeComments: string;
   employeeSummary: string;
   managerSummary: string;
+  developmentPlans: { number: number; need: string; action: string; period: string; followup: string }[];
 }
 
 function fmtDate(iso: string): string {
@@ -345,13 +346,11 @@ function drawGoalsSection(doc: jsPDF, goals: FinalEvaluationPdfData['goals'], y:
 
 function totalsRow(doc: jsPDF, cursor: number, label: string, value: string): number {
   const valueW = 30;
-  const h = Math.max(
-    8,
-    heightOf(wrap(doc, label, CW - valueW, 7.5).length, 8, 7.5),
-    heightOf(wrap(doc, value, valueW, 8).length, 8, 8),
-  );
-  cell(doc, M, cursor, CW - valueW, label, { bg: BLUE, color: [255, 255, 255], bold: true, fontSize: 7.5, minH: h, explicitH: h });
-  cell(doc, M + CW - valueW, cursor, valueW, value, { bg: GRAY, fontSize: 8, align: 'center', minH: h, explicitH: h });
+  const labelLines = wrap(doc, label, CW - valueW, 7.5);
+  const valueLines = wrap(doc, value, valueW, 8);
+  const h = Math.max(8, heightOf(labelLines.length, 8, 7.5), heightOf(valueLines.length, 8, 8));
+  cellLines(doc, M, cursor, CW - valueW, labelLines, { bg: BLUE, color: [255, 255, 255], bold: true, fontSize: 7.5, minH: h, explicitH: h });
+  cellLines(doc, M + CW - valueW, cursor, valueW, valueLines, { bg: GRAY, fontSize: 8, align: 'center', minH: h, explicitH: h });
   return cursor + h;
 }
 
@@ -454,6 +453,35 @@ function drawSummarySection(doc: jsPDF, data: FinalEvaluationPdfData): number {
   return cursor;
 }
 
+function drawDevelopmentPlanSection(doc: jsPDF, data: FinalEvaluationPdfData, y: number): number {
+  const labelW = 58;
+  const valueW = CW - labelW;
+  let cursor = ensureSpace(doc, y, 25);
+  cursor += sectionTitle(doc, cursor, 'PLAN DE DESARROLLO (Enfóquese en 2 o 3 necesidades de desarrollo)');
+
+  data.developmentPlans.forEach((plan) => {
+    const rows: { label: string; value: string; minH: number; blue: boolean }[] = [
+      { label: `${plan.number}. ¿Cuál es la necesidad de Desarrollo? (Habilidad/Conocimiento/Conducta)`, value: plan.need, minH: 18, blue: true },
+      { label: '¿Cómo abordará su Desarrollo?', value: plan.action, minH: 12, blue: false },
+      { label: 'Periodo de Tiempo', value: plan.period, minH: 10, blue: false },
+      { label: '¿Cómo va a dar seguimiento a sus avances?', value: plan.followup, minH: 12, blue: false },
+    ];
+    const heights = rows.map((row) => Math.max(row.minH, heightOf(wrap(doc, row.label, labelW, 7.5).length, row.minH, 7.5), heightOf(wrap(doc, row.value, valueW, 7.5).length, row.minH, 7.5)));
+    const blockH = heights.reduce((total, height) => total + height, 0);
+    cursor = ensureSpace(doc, cursor, blockH);
+    let rowY = cursor;
+    rows.forEach((row, index) => {
+      const height = heights[index];
+      cell(doc, M, rowY, labelW, row.label, { bg: row.blue ? BLUE : GRAY, color: row.blue ? [255, 255, 255] : DARK, bold: row.blue, fontSize: 7.5, minH: height, explicitH: height });
+      cell(doc, M + labelW, rowY, valueW, row.value, { fontSize: 7.5, minH: height, explicitH: height });
+      rowY += height;
+    });
+    cursor += blockH;
+  });
+
+  return cursor;
+}
+
 export async function generateFinalEvaluationPdf(data: FinalEvaluationPdfData): Promise<Blob> {
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'letter' });
   const logo = await loadLogo();
@@ -463,6 +491,7 @@ export async function generateFinalEvaluationPdf(data: FinalEvaluationPdfData): 
   y = drawRatingScale(doc, y);
   y = drawGoalsSection(doc, data.goals, y);
   drawCompetenciesSection(doc, data);
-  drawSummarySection(doc, data);
+  const summaryY = drawSummarySection(doc, data);
+  drawDevelopmentPlanSection(doc, data, summaryY);
   return doc.output('blob');
 }
