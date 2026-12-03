@@ -77,7 +77,8 @@ interface CellStyle {
 
 function cellLines(doc: jsPDF, x: number, y: number, w: number, lines: string[], style: CellStyle): number {
   const fontSize = style.fontSize ?? 8;
-  const h = style.explicitH ?? heightOf(lines.length, style.minH ?? 7, fontSize);
+  const naturalH = heightOf(lines.length, style.minH ?? 7, fontSize);
+  const h = Math.max(style.explicitH ?? 0, naturalH);
   if (style.bg) {
     doc.setFillColor(style.bg[0], style.bg[1], style.bg[2]);
     doc.rect(x, y, w, h, 'F');
@@ -143,8 +144,10 @@ function drawHeader(doc: jsPDF, data: FinalEvaluationPdfData, logo: { dataUrl: s
   const titleW = 128;
   const metaW = CW - logoW - titleW;
   const metaRows = ['Código: PL-RH-P-002-F02', 'Versión: 01', 'Fecha de Revisión: 09/07/2025'];
+  const metaFontSize = 6.5;
   const rowH = 8;
-  const headerH = metaRows.length * rowH;
+  const metaHeights = metaRows.map((row) => Math.max(rowH, heightOf(wrap(doc, row, metaW, metaFontSize).length, rowH, metaFontSize)));
+  const headerH = metaHeights.reduce((total, height) => total + height, 0);
   let x = M;
   doc.setDrawColor(...BORDER);
   doc.setLineWidth(0.25);
@@ -172,8 +175,10 @@ function drawHeader(doc: jsPDF, data: FinalEvaluationPdfData, logo: { dataUrl: s
     ty += 5.2;
   });
   x += titleW;
+  let metaY = M;
   metaRows.forEach((row, index) => {
-    cell(doc, x, M + index * rowH, metaW, row, { fontSize: 7.5, minH: rowH, explicitH: rowH });
+    cell(doc, x, metaY, metaW, row, { fontSize: metaFontSize, minH: metaHeights[index], explicitH: metaHeights[index] });
+    metaY += metaHeights[index];
   });
   return M + headerH;
 }
@@ -184,7 +189,7 @@ function drawInfoSection(doc: jsPDF, data: FinalEvaluationPdfData, y: number): n
   let cursor = y;
 
   const rowFull = (label: string, value: string) => {
-    const h = Math.max(8, heightOf(wrap(doc, data.employeeName, CW - labelW, 8.5).length, 8, 8.5), heightOf(wrap(doc, value, CW - labelW, 8.5).length, 8, 8.5));
+    const h = Math.max(8, heightOf(wrap(doc, label, labelW, 7.5).length, 8, 7.5), heightOf(wrap(doc, value, CW - labelW, 8.5).length, 8, 8.5));
     cell(doc, M, cursor, labelW, label, { bg: BLUE, color: [255, 255, 255], bold: true, fontSize: 7.5, minH: h, explicitH: h });
     cell(doc, M + labelW, cursor, CW - labelW, value, { bg: GRAY, fontSize: 8.5, minH: h, explicitH: h });
     cursor += h;
@@ -277,8 +282,10 @@ function drawGoalBlocks(doc: jsPDF, data: FinalEvaluationPdfData, y: number): nu
     let h4 = heightOf(wrap(doc, goal.employeeComments, colB, 7.5).length, 14, 7.5);
 
     const hMeta = 8;
-    const hRes = Math.max(24, heightOf(wrap(doc, goal.result, colC, 7.5).length, 24, 7.5) + 4);
-    const hDesc = Math.max(18, heightOf(wrap(doc, goal.description, colC, 7.5).length, 18, 7.5) + 4);
+    const resultText = goal.result ? `Medición y Resultados:\n${goal.result}` : 'Medición y Resultados:';
+    const descriptionText = goal.description ? `Descripción de la meta\n${goal.description}` : 'Descripción de la meta';
+    const hRes = Math.max(24, heightOf(wrap(doc, resultText, colC, 7.5).length, 24, 7.5) + 4);
+    const hDesc = Math.max(18, heightOf(wrap(doc, descriptionText, colC, 7.5).length, 18, 7.5) + 4);
     const colCTotal = hMeta + hRes + hDesc;
     const colBTotal = h1 + h2 + h3 + h4;
     if (colCTotal > colBTotal) h4 += colCTotal - colBTotal;
@@ -309,9 +316,9 @@ function drawGoalBlocks(doc: jsPDF, data: FinalEvaluationPdfData, y: number): nu
     ry = cursor;
     cell(doc, M + colA + colB, ry, colC, `Meta No. ${goal.number}`, { bg: BLUE, color: [255, 255, 255], bold: true, align: 'center', fontSize: 8, minH: hMeta, explicitH: hMeta });
     ry += hMeta;
-    cell(doc, M + colA + colB, ry, colC, goal.result ? `Medición y Resultados:\n${goal.result}` : 'Medición y Resultados:', { fontSize: 7.5, minH: hRes, explicitH: hRes, leadPad: 0 });
+    cell(doc, M + colA + colB, ry, colC, resultText, { fontSize: 7.5, minH: hRes, explicitH: hRes, leadPad: 0 });
     ry += hRes;
-    cell(doc, M + colA + colB, ry, colC, goal.description ? `Descripción de la meta\n${goal.description}` : 'Descripción de la meta', { fontSize: 7.5, minH: hDesc, explicitH: hDesc });
+    cell(doc, M + colA + colB, ry, colC, descriptionText, { fontSize: 7.5, minH: hDesc, explicitH: hDesc });
 
     cursor += blockH;
   });
@@ -341,7 +348,8 @@ function drawCompetenciesPage(doc: jsPDF, data: FinalEvaluationPdfData, y: numbe
     const criterion = criterionLabel(competency.score);
     const h2 = heightOf(wrap(doc, criterion, colB, 7.5).length, 8, 7.5);
     const hHead = heightOf(wrap(doc, `Competencia Conductual/Habilidad No. ${competency.number}`, colC, 8).length, 10, 8);
-    const hExp = Math.max(18, heightOf(wrap(doc, competency.description, colC, 7.5).length, 18, 7.5) + 4);
+    const explanationText = competency.description ? `Explicación de la competencia conductual/habilidad:\n${competency.description}` : 'Explicación de la competencia conductual/habilidad:';
+    const hExp = Math.max(18, heightOf(wrap(doc, explanationText, colC, 7.5).length, 18, 7.5) + 4);
     const colBTotal = h1 + h2;
     const colCTotal = hHead + hExp;
     const blockH = Math.max(colBTotal, colCTotal);
@@ -357,7 +365,7 @@ function drawCompetenciesPage(doc: jsPDF, data: FinalEvaluationPdfData, y: numbe
     const ry2 = cursor + h1;
     cell(doc, M, ry2, colA, 'Calificación según el criterio de la escala', { bg: BLUE, color: [255, 255, 255], bold: true, fontSize: 7.5, minH: h2Final, explicitH: h2Final });
     cell(doc, M + colA, ry2, colB, criterion, { fontSize: 7.5, color: MUTED, minH: h2Final, explicitH: h2Final });
-    cell(doc, M + colA + colB, ry2, colC, competency.description ? `Explicación de la competencia conductual/habilidad:\n${competency.description}` : 'Explicación de la competencia conductual/habilidad:', { fontSize: 7.5, minH: hExpFinal, explicitH: hExpFinal });
+    cell(doc, M + colA + colB, ry2, colC, explanationText, { fontSize: 7.5, minH: hExpFinal, explicitH: hExpFinal });
 
     cursor += blockH;
   });
@@ -382,7 +390,7 @@ function drawCompetenciesPage(doc: jsPDF, data: FinalEvaluationPdfData, y: numbe
     ['Promedio de Calificación evaluación de Competencias Conductuales y Habilidades Técnicas', data.averageCompetencies],
   ];
   totals.forEach(([label, value]) => {
-    const h = Math.max(8, heightOf(wrap(doc, label, CW - valueW, 7.5).length, 8, 7.5));
+    const h = Math.max(8, heightOf(wrap(doc, label, CW - valueW, 7.5).length, 8, 7.5), heightOf(wrap(doc, value, valueW, 8).length, 8, 8));
     cell(doc, M, cursor, CW - valueW, label, { bg: BLUE, color: [255, 255, 255], bold: true, fontSize: 7.5, minH: h, explicitH: h });
     cell(doc, M + CW - valueW, cursor, valueW, value, { bg: GRAY, bold: true, align: 'center', fontSize: 8, minH: h, explicitH: h });
     cursor += h;
@@ -396,7 +404,7 @@ function drawSummaryPage(doc: jsPDF, data: FinalEvaluationPdfData, y: number): n
   const labelW = 46;
 
   const summaryRow = (label: string, value: string) => {
-    const h = Math.max(18, heightOf(wrap(doc, value, CW - labelW, 7.5).length, 18, 7.5));
+    const h = Math.max(18, heightOf(wrap(doc, label, labelW, 7.5).length, 18, 7.5), heightOf(wrap(doc, value, CW - labelW, 7.5).length, 18, 7.5));
     cursor = ensureSpace(doc, cursor, h);
     cell(doc, M, cursor, labelW, label, { bg: BLUE, color: [255, 255, 255], bold: true, fontSize: 7.5, minH: h, explicitH: h });
     cell(doc, M + labelW, cursor, CW - labelW, value, { fontSize: 7.5, minH: h, explicitH: h });
@@ -414,7 +422,7 @@ function drawSummaryPage(doc: jsPDF, data: FinalEvaluationPdfData, y: number): n
     ['Criterio de la escala de cumplimiento', criterionLabel(data.finalScore)],
   ];
   totals.forEach(([label, value]) => {
-    const h = Math.max(8, heightOf(wrap(doc, label, CW - valueW, 7.5).length, 8, 7.5));
+    const h = Math.max(8, heightOf(wrap(doc, label, CW - valueW, 7.5).length, 8, 7.5), heightOf(wrap(doc, value, valueW, 8).length, 8, 8));
     cell(doc, M, cursor, CW - valueW, label, { bg: BLUE, color: [255, 255, 255], bold: true, fontSize: 7.5, minH: h, explicitH: h });
     cell(doc, M + CW - valueW, cursor, valueW, value, { bg: GRAY, bold: true, align: 'center', fontSize: 8, minH: h, explicitH: h });
     cursor += h;
@@ -429,7 +437,7 @@ function drawSummaryPage(doc: jsPDF, data: FinalEvaluationPdfData, y: number): n
 
   data.developmentPlans.forEach((plan) => {
     const values = valuesOf(plan);
-    const heights = values.map((value) => Math.max(indexedMinH(values.indexOf(value)), heightOf(wrap(doc, value, rightW, 7.5).length, 8, 7.5)));
+    const heights = values.map((value, index) => Math.max(indexedMinH(index), heightOf(wrap(doc, value, rightW, 7.5).length, 8, 7.5), heightOf(wrap(doc, leftLabels[index], leftW, 7).length, 8, 7)));
     function indexedMinH(index: number): number {
       return index === 0 ? 14 : 8;
     }
@@ -452,7 +460,7 @@ function drawSummaryPage(doc: jsPDF, data: FinalEvaluationPdfData, y: number): n
   const signRow = (label: string, name: string, date: string) => {
     cursor = ensureSpace(doc, cursor, 10);
     const nameW = CW - labelW - 20 - 30;
-    const h = Math.max(10, heightOf(wrap(doc, name, nameW, 8).length, 10, 8));
+    const h = Math.max(10, heightOf(wrap(doc, label, labelW, 7.5).length, 10, 7.5), heightOf(wrap(doc, name, nameW, 8).length, 10, 8), heightOf(wrap(doc, 'Fecha', 20, 7.5).length, 10, 7.5), heightOf(wrap(doc, fmtDate(date), 30, 8).length, 10, 8));
     let x = M;
     x += cell(doc, x, cursor, labelW, label, { bg: BLUE, color: [255, 255, 255], bold: true, fontSize: 7.5, minH: h, explicitH: h });
     x += cell(doc, x, cursor, nameW, name, { fontSize: 8, minH: h, explicitH: h });
