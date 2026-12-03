@@ -228,7 +228,16 @@ function drawInfoSection(doc: jsPDF, data: FinalEvaluationPdfData, y: number): n
 }
 
 function drawRatingScale(doc: jsPDF, y: number): number {
-  let cursor = sectionTitle(doc, y, 'Escala de Calificación- Para el Proceso de Evaluación del desempeño');
+  const titleH = 7;
+  cell(doc, M, y, CW, 'Escala de Calificación- Para el Proceso de Evaluación del desempeño', {
+    bg: BLUE,
+    color: [255, 255, 255],
+    bold: true,
+    fontSize: 8,
+    minH: titleH,
+    explicitH: titleH,
+  });
+
   const paragraphs = [
     'Excede Expectativas (10): Consistentemente desempeña y cumple los requerimientos más allá de los estándares, entregando resultados de alta calidad y excelencia.',
     'Cumple Expectativas (8-9): Consistentemente desempeña y cumple los requerimientos, entregando calidad en los resultados.',
@@ -238,7 +247,7 @@ function drawRatingScale(doc: jsPDF, y: number): number {
   doc.setFont('helvetica', 'normal');
   doc.setTextColor(...DARK);
   doc.setFontSize(7.5);
-  let ty = cursor + 4;
+  let ty = y + titleH + 4;
   paragraphs.forEach((paragraph) => {
     const lines = doc.splitTextToSize(paragraph, CW - 6) as string[];
     lines.forEach((line) => {
