@@ -469,9 +469,7 @@ export async function generateFinalEvaluationPdf(data: FinalEvaluationPdfData, f
   let y = drawHeader(doc, data, logo);
   y = drawInfoSection(doc, data, y);
   y = drawRatingScale(doc, y);
-  doc.addPage();
-
-  y = drawGoalBlocks(doc, data, M);
+  y = drawGoalBlocks(doc, data, y);
   doc.addPage();
 
   y = drawCompetenciesPage(doc, data, M);
