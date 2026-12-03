@@ -178,7 +178,7 @@ function drawHeader(doc: jsPDF, data: FinalEvaluationPdfData, logo: { dataUrl: s
 }
 
 function drawInfoSection(doc: jsPDF, data: FinalEvaluationPdfData, y: number): number {
-  const labelW = 39;
+  const labelW = 58;
   const halfW = (CW - labelW * 2) / 2;
   let cursor = y;
 
