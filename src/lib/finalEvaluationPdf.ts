@@ -216,8 +216,8 @@ function drawRatingScale(doc: jsPDF, y: number): number {
   const fontSize = 7.5;
   const lineH = 3.6;
   const paragraphGap = 1;
-  const textX = M + 3;
-  const textW = CW - 6;
+  const textX = M + 4;
+  const textW = CW - 8;
   const paragraphs = [
     'Excede Expectativas (10): Consistentemente desempeña y cumple los requerimientos más allá de los estándares, entregando resultados de alta calidad y excelencia.',
     'Cumple Expectativas (8-9): Consistentemente desempeña y cumple los requerimientos, entregando calidad en los resultados.',
@@ -229,11 +229,14 @@ function drawRatingScale(doc: jsPDF, y: number): number {
   doc.setFontSize(fontSize);
   const paragraphLines = paragraphs.map((paragraph) => doc.splitTextToSize(paragraph, textW) as string[]);
   const textH = paragraphLines.reduce((total, lines) => total + lines.length * lineH + paragraphGap, 0);
-  const totalH = titleH + textH + 4;
+  const contentH = textH + 6;
+  const totalH = titleH + contentH;
 
   doc.setFillColor(255, 255, 255);
   doc.rect(M, y, CW, totalH, 'F');
   cell(doc, M, y, CW, 'Escala de Calificación- Para el Proceso de Evaluación del desempeño', { bg: BLUE, color: [255, 255, 255], bold: true, fontSize: 8, minH: titleH, explicitH: titleH });
+  doc.setFillColor(255, 255, 255);
+  doc.rect(M, y + titleH, CW, contentH, 'FD');
 
   doc.setTextColor(...DARK);
   let textY = y + titleH + 4;
