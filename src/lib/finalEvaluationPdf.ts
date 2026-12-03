@@ -235,6 +235,25 @@ function drawInfoSection(doc: jsPDF, data: FinalEvaluationPdfData, y: number): n
 
 function drawRatingScale(doc: jsPDF, y: number): number {
   const titleH = 7;
+  const textFontSize = 7.5;
+  const lineH = 3.6;
+  const paragraphGap = 1;
+  const textX = M + 3;
+  const textW = CW - 6;
+  const paragraphs = [
+    'Excede Expectativas (10): Consistentemente desempeña y cumple los requerimientos más allá de los estándares, entregando resultados de alta calidad y excelencia.',
+    'Cumple Expectativas (8-9): Consistentemente desempeña y cumple los requerimientos, entregando calidad en los resultados.',
+    'Desempeño a Mejorar (6-7): No es consistente en el desempeño y cumplimiento de los requerimientos o entrega de resultados, pero demuestra deseo de mejorar su desempeño para cumplir los requerimientos y entregar resultados de calidad.',
+    'Debajo de Expectativas (1-5): Falla consistentemente en el desempeño y cumplimiento de los requerimientos y no entrega resultados de calidad.',
+  ];
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(textFontSize);
+  const paragraphLines = paragraphs.map((paragraph) => doc.splitTextToSize(paragraph, textW) as string[]);
+  const textH = paragraphLines.reduce((total, lines) => total + lines.length * lineH + paragraphGap, 0);
+  const totalH = titleH + textH + 4;
+
+  doc.setFillColor(255, 255, 255);
+  doc.rect(M, y, CW, totalH, 'F');
   cell(doc, M, y, CW, 'Escala de Calificación- Para el Proceso de Evaluación del desempeño', {
     bg: BLUE,
     color: [255, 255, 255],
@@ -244,25 +263,20 @@ function drawRatingScale(doc: jsPDF, y: number): number {
     explicitH: titleH,
   });
 
-  const paragraphs = [
-    'Excede Expectativas (10): Consistentemente desempeña y cumple los requerimientos más allá de los estándares, entregando resultados de alta calidad y excelencia.',
-    'Cumple Expectativas (8-9): Consistentemente desempeña y cumple los requerimientos, entregando calidad en los resultados.',
-    'Desempeño a Mejorar (6-7): No es consistente en el desempeño y cumplimiento de los requerimientos o entrega de resultados, pero demuestra deseo de mejorar su desempeño para cumplir los requerimientos y entregar resultados de calidad.',
-    'Debajo de Expectativas (1-5): Falla consistentemente en el desempeño y cumplimiento de los requerimientos y no entrega resultados de calidad.',
-  ];
-  doc.setFont('helvetica', 'normal');
   doc.setTextColor(...DARK);
-  doc.setFontSize(7.5);
   let ty = y + titleH + 4;
-  paragraphs.forEach((paragraph) => {
-    const lines = doc.splitTextToSize(paragraph, CW - 6) as string[];
+  paragraphLines.forEach((lines) => {
     lines.forEach((line) => {
-      doc.text(line, M + 3, ty);
-      ty += 3.6;
+      doc.text(line, textX, ty);
+      ty += lineH;
     });
-    ty += 1;
+    ty += paragraphGap;
   });
-  return ty + 2;
+
+  doc.setDrawColor(...BORDER);
+  doc.setLineWidth(0.35);
+  doc.rect(M, y, CW, totalH, 'S');
+  return y + totalH + 2;
 }
 
 function drawGoalBlocks(doc: jsPDF, data: FinalEvaluationPdfData, y: number): number {
