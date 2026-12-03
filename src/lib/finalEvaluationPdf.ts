@@ -109,6 +109,7 @@ function sectionTitle(doc: jsPDF, y: number, text: string, centered = false): nu
 function ensureSpace(doc: jsPDF, y: number, needed: number): number {
   if (y + needed > PAGE_H - M) {
     doc.addPage();
+    doc.setPage(doc.getNumberOfPages());
     return M;
   }
   return y;
@@ -468,15 +469,18 @@ function drawSummaryPage(doc: jsPDF, data: FinalEvaluationPdfData, y: number): n
 export async function generateFinalEvaluationPdf(data: FinalEvaluationPdfData): Promise<Blob> {
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'letter' });
   const logo = await loadLogo();
+  doc.setPage(1);
 
   let y = drawHeader(doc, data, logo);
   y = drawInfoSection(doc, data, y);
   y = drawRatingScale(doc, y);
   y = drawGoalBlocks(doc, data, y);
   doc.addPage();
+  doc.setPage(doc.getNumberOfPages());
 
   y = drawCompetenciesPage(doc, data, M);
   doc.addPage();
+  doc.setPage(doc.getNumberOfPages());
 
   y = drawSummaryPage(doc, data, M);
 
