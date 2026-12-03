@@ -23,16 +23,15 @@ export async function generatePDF(elementId: string, fileName: string): Promise<
         return;
       }
       if (index > 0) pdf.addPage();
-      const pageWidth = pdf.internal.pageSize.getWidth() - 20;
-      const pageHeight = pdf.internal.pageSize.getHeight() - 20;
+      const pageWidth = pdf.internal.pageSize.getWidth();
+      const pageHeight = pdf.internal.pageSize.getHeight();
       const scale = Math.min(pageWidth / canvas.width, pageHeight / canvas.height);
       const imageWidth = canvas.width * scale;
       const imageHeight = canvas.height * scale;
-      const x = (pdf.internal.pageSize.getWidth() - imageWidth) / 2;
       try {
-        pdf.addImage(canvas, 'PNG', x, 10, imageWidth, imageHeight);
+        pdf.addImage(canvas, 'PNG', 0, 0, imageWidth, imageHeight);
       } catch {
-        pdf.addImage(canvas.toDataURL('image/png'), 'PNG', x, 10, imageWidth, imageHeight);
+        pdf.addImage(canvas.toDataURL('image/png'), 'PNG', 0, 0, imageWidth, imageHeight);
       }
     });
 
@@ -54,9 +53,16 @@ interface WrappedInput {
   display: string;
 }
 
-function expandFieldsForCapture(root: HTMLElement): { expanded: ExpandedField[]; wrapped: WrappedInput[] } {
+interface ReplacedSelect {
+  select: HTMLSelectElement;
+  wrapper: HTMLDivElement;
+  display: string;
+}
+
+function expandFieldsForCapture(root: HTMLElement): { expanded: ExpandedField[]; wrapped: WrappedInput[]; replacedSelects: ReplacedSelect[] } {
   const expanded: ExpandedField[] = [];
   const wrapped: WrappedInput[] = [];
+  const replacedSelects: ReplacedSelect[] = [];
 
   root.querySelectorAll<HTMLTextAreaElement>('textarea').forEach((textarea) => {
     expanded.push({ textarea, height: textarea.style.height });
@@ -92,16 +98,34 @@ function expandFieldsForCapture(root: HTMLElement): { expanded: ExpandedField[];
     input.style.display = 'none';
   });
 
-  return { expanded, wrapped };
+  root.querySelectorAll<HTMLSelectElement>('select').forEach((select) => {
+    const computed = window.getComputedStyle(select);
+    const replacement = document.createElement('div');
+    replacement.textContent = select.selectedOptions[0]?.textContent || '';
+    replacement.style.cssText = select.style.cssText;
+    replacement.style.display = 'inline';
+    replacement.style.font = computed.font;
+    replacement.style.color = '#111827';
+    replacement.style.fontWeight = '700';
+    select.parentElement?.insertBefore(replacement, select);
+    replacedSelects.push({ select, wrapper: replacement, display: select.style.display });
+    select.style.display = 'none';
+  });
+
+  return { expanded, wrapped, replacedSelects };
 }
 
-function restoreFields({ expanded, wrapped }: { expanded: ExpandedField[]; wrapped: WrappedInput[] }) {
+function restoreFields({ expanded, wrapped, replacedSelects }: { expanded: ExpandedField[]; wrapped: WrappedInput[]; replacedSelects: ReplacedSelect[] }) {
   expanded.forEach(({ textarea, height }) => {
     textarea.style.height = height;
     textarea.style.overflow = '';
   });
   wrapped.forEach(({ input, wrapper, display }) => {
     input.style.display = display;
+    wrapper.remove();
+  });
+  replacedSelects.forEach(({ select, wrapper, display }) => {
+    select.style.display = display;
     wrapper.remove();
   });
 }

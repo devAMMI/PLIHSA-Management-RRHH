@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
-import { AlertCircle, ArrowLeft, Building2, Calendar, CheckCircle, Clock, Eye, FileText, Plus, Search, User, Users } from 'lucide-react';
+import { AlertCircle, ArrowLeft, Building2, Calendar, CheckCircle, Clock, Eye, FileText, Plus, Search, Trash2, User, Users } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { useAuth } from '../../contexts/AuthContext';
+import { logAuditEvent } from '../../lib/auditLog';
 
 type EmployeeType = 'administrativo' | 'operativo';
 type StatusFilter = 'all' | 'draft' | 'pending_signature' | 'completed';
@@ -39,6 +40,7 @@ const statusConfig: Record<string, { label: string; className: string; icon: typ
 
 export function FinalEvaluationsList({ employeeType, statusFilter, onBack, onNew, onEdit }: FinalEvaluationsListProps) {
   const { systemUser } = useAuth();
+  const canDelete = systemUser?.role === 'admin' || systemUser?.role === 'superadmin';
   const [evaluations, setEvaluations] = useState<FinalEvaluation[]>([]);
   const [filteredEvaluations, setFilteredEvaluations] = useState<FinalEvaluation[]>([]);
   const [numbers, setNumbers] = useState<Record<string, number>>({});
@@ -98,6 +100,27 @@ export function FinalEvaluationsList({ employeeType, statusFilter, onBack, onNew
     }
   }, [statusFilter, systemUser, table]);
 
+  const handleDelete = async (evaluation: FinalEvaluation) => {
+    if (!confirm(`¿Está seguro de eliminar el borrador de ${evaluation.employee_name}? Esta acción no se puede deshacer.`)) return;
+    try {
+      const { error } = await supabase.from(table).delete().eq('id', evaluation.id);
+      if (error) throw error;
+      await logAuditEvent({
+        actionType: 'deleted',
+        evaluationType: employeeType === 'administrativo' ? 'administrativa' : 'operativa',
+        evaluationId: evaluation.id,
+        evaluatorSystemUserId: systemUser?.id,
+        evaluatedEmployeeId: evaluation.employee_id,
+        targetName: evaluation.employee_name,
+        details: `Evaluación final (${typeLabel}) eliminada en estado Borrador`,
+      });
+      loadEvaluations();
+    } catch (error) {
+      console.error('Error deleting draft:', error);
+      alert('Error al eliminar el borrador');
+    }
+  };
+
   useEffect(() => { loadEvaluations(); }, [loadEvaluations]);
 
   useEffect(() => {
@@ -123,7 +146,7 @@ export function FinalEvaluationsList({ employeeType, statusFilter, onBack, onNew
           </div>
           <div className="p-6">
             <div className="relative mb-6"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar por nombre, código, posición o departamento..." className={`w-full rounded-lg border border-slate-200 bg-white py-2 pl-9 pr-4 text-sm outline-none focus:border-slate-300 focus:ring-2 ${accentClasses.focus}`} /></div>
-            {loading ? <div className="py-12 text-center text-slate-600">Cargando evaluaciones...</div> : filteredEvaluations.length === 0 ? <div className="rounded-lg bg-slate-50 py-12 text-center"><FileText className="mx-auto mb-4 h-16 w-16 text-slate-400" /><p className="text-lg font-medium text-slate-600">{search ? 'No se encontraron resultados' : 'No hay evaluaciones registradas'}</p><p className="mt-2 text-slate-500">Las evaluaciones aparecerán aquí una vez sean guardadas.</p></div> : <div className="space-y-4">{filteredEvaluations.map((evaluation) => <EvaluationCard key={evaluation.id} evaluation={evaluation} number={numbers[evaluation.id]} accentClasses={accentClasses} onEdit={onEdit} />)}</div>}
+            {loading ? <div className="py-12 text-center text-slate-600">Cargando evaluaciones...</div> : filteredEvaluations.length === 0 ? <div className="rounded-lg bg-slate-50 py-12 text-center"><FileText className="mx-auto mb-4 h-16 w-16 text-slate-400" /><p className="text-lg font-medium text-slate-600">{search ? 'No se encontraron resultados' : 'No hay evaluaciones registradas'}</p><p className="mt-2 text-slate-500">Las evaluaciones aparecerán aquí una vez sean guardadas.</p></div> : <div className="space-y-4">{filteredEvaluations.map((evaluation) => <EvaluationCard key={evaluation.id} evaluation={evaluation} number={numbers[evaluation.id]} accentClasses={accentClasses} onEdit={onEdit} canDelete={canDelete && evaluation.workflow_status === 'draft'} onDelete={handleDelete} />)}</div>}
           </div>
         </div>
       </div>
@@ -131,9 +154,9 @@ export function FinalEvaluationsList({ employeeType, statusFilter, onBack, onNew
   );
 }
 
-function EvaluationCard({ evaluation, number, accentClasses, onEdit }: { evaluation: FinalEvaluation; number: number; accentClasses: { number: string; button: string }; onEdit: (id: string) => void }) {
+function EvaluationCard({ evaluation, number, accentClasses, onEdit, canDelete, onDelete }: { evaluation: FinalEvaluation; number: number; accentClasses: { number: string; button: string }; onEdit: (id: string) => void; canDelete: boolean; onDelete: (evaluation: FinalEvaluation) => void }) {
   const config = statusConfig[evaluation.workflow_status] || statusConfig[evaluation.status] || statusConfig.draft;
   const StatusIcon = config.icon;
   const date = evaluation.evaluation_date ? new Date(`${evaluation.evaluation_date}T00:00:00`).toLocaleDateString('es-HN') : new Date(evaluation.created_at).toLocaleDateString('es-HN');
-  return <div className="rounded-lg border border-slate-200 p-6 transition hover:shadow-md"><div className="flex items-start justify-between gap-4"><div className="min-w-0 flex-1"><div className="mb-2 flex flex-wrap items-center gap-3"><span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white ${accentClasses.number}`}>#{number}</span><h3 className="text-lg font-bold text-slate-800">{evaluation.employee_name}</h3><span className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold ${config.className}`}><StatusIcon className="h-3 w-3" />{config.label}</span></div><div className="mb-3 grid grid-cols-1 gap-3 text-sm text-slate-600 md:grid-cols-3"><div className="flex items-center gap-2"><User className="h-4 w-4 text-slate-400" />{evaluation.position || 'N/A'}</div><div className="flex items-center gap-2"><Building2 className="h-4 w-4 text-slate-400" />{evaluation.department || 'N/A'}</div><div className="flex items-center gap-2"><Calendar className="h-4 w-4 text-slate-400" />{date}</div></div><div className="flex flex-wrap gap-4 text-xs text-slate-500"><span>Evaluación: {evaluation.evaluation_code || `Final-${String(number).padStart(3, '0')}`}</span><span>Emp. Código: {evaluation.employee_code || '—'}</span></div></div><button onClick={() => onEdit(evaluation.id)} className={`flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium transition ${accentClasses.button}`}><Eye className="h-4 w-4" />Ver</button></div></div>;
+  return <div className="rounded-lg border border-slate-200 p-6 transition hover:shadow-md"><div className="flex items-start justify-between gap-4"><div className="min-w-0 flex-1"><div className="mb-2 flex flex-wrap items-center gap-3"><span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white ${accentClasses.number}`}>#{number}</span><h3 className="text-lg font-bold text-slate-800">{evaluation.employee_name}</h3><span className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold ${config.className}`}><StatusIcon className="h-3 w-3" />{config.label}</span></div><div className="mb-3 grid grid-cols-1 gap-3 text-sm text-slate-600 md:grid-cols-3"><div className="flex items-center gap-2"><User className="h-4 w-4 text-slate-400" />{evaluation.position || 'N/A'}</div><div className="flex items-center gap-2"><Building2 className="h-4 w-4 text-slate-400" />{evaluation.department || 'N/A'}</div><div className="flex items-center gap-2"><Calendar className="h-4 w-4 text-slate-400" />{date}</div></div><div className="flex flex-wrap gap-4 text-xs text-slate-500"><span>Evaluación: {evaluation.evaluation_code || `Final-${String(number).padStart(3, '0')}`}</span><span>Emp. Código: {evaluation.employee_code || '—'}</span></div></div><div className="flex shrink-0 flex-col items-end gap-2"><button onClick={() => onEdit(evaluation.id)} className={`flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium transition ${accentClasses.button}`}><Eye className="h-4 w-4" />Ver</button>{canDelete && <button onClick={() => onDelete(evaluation)} className="flex items-center gap-1.5 rounded-lg border border-red-200 px-3 py-2 text-sm font-medium text-red-600 transition hover:bg-red-50"><Trash2 className="h-4 w-4" />Eliminar</button>}</div></div></div>;
 }
