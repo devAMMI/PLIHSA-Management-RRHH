@@ -17,6 +17,7 @@
 - UI stack: JSX + Tailwind CSS + Lucide React icons; avoid extra UI/icon packages unless explicitly requested.
 - App layout: lateral menu navigation; evaluation screens use a left panel for employee search/selection and a central document form; sections color-coded (e.g., "Operativo" section in orange).
 - Company selector lives in the header, top-right, next to the user's name.
+- PDF report style: blue/gray palette, header with PLIHSA logo + doc code PL-RH-P-002-F02; scores displayed as "Puntaje de la meta N: X" with highlighted number; dates in day/month/year format.
 
 ## Decisions, constraints & rationale
 
@@ -26,9 +27,9 @@
   - `kenneth@plihsa.com` (role: `superadmin`), total access.
   - `jorge.castillo@plihsa.com` (role: `superadmin`, password: `Zerreitug@15`), created to match Kenneth's privileges.
 - Evaluación Final workflow (Operativo): "Nueva Definición" → fill scores/comments → "Guardar Borrador" (Borrador) → generate PDF → upload signed PDF (Pendiente de Firma) → "Finalizado". Status filters exist on the main screen (e.g., "Pendiente Firma", "Finalizadas").
-- PDF generation: html2canvas + jsPDF; the PDF is an image-based capture of the on-screen document (text not selectable), not a text-based template. Content split into 3 pages via `data-pdf-page` markers, captured at 2x scale into letter-size vertical PDF. UI controls hidden before capture. Filename: `Evaluacion_Final_Operativo.pdf` / `Evaluacion_Final_Administrativo.pdf`. Trade-off explained to user; selectable-text PDF would require a different generation method (offered, not requested).
-- The PDF is only a visual copy; source of truth is the database record. Regenerating after edits updates the PDF. The uploaded signed PDF is stored in Supabase storage as evidence attached to the evaluation.
-- PDF structure: P1 — header (PLIHSA logo, doc code PL-RH-P-002-F02), employee data (auto-filled from selection), rating scale, 5 individual goals (score 1-10, auto criterion, boss/collaborator comments, description, measurement), goals sum/average. P2 — 5 competencies + technical skills with scores/comments, sum/average. P3 — summaries, weighted total (goals 60% + competencies 40%), development plan (3 blocks), signature areas with dates (boss, collaborator, HR).
+- PDF generation: migrated from html2canvas+jsPDF image capture to a **native text-based PDF template** (user-requested). Design replicates the old capture: same colors, fields, and info. Text is real/selectable/searchable; PLIHSA logo inserted as image.
+- PDF template behavior: cells auto-grow to fit content (long names/comments/descriptions no longer truncate); blocks that don't fit a page continue onto the next page. Wired into the "Guardar y PDF" button; the database record remains the source of truth — regenerating after edits updates the PDF. Uploaded signed PDF stored in Supabase storage as evidence.
+- PDF structure: P1 — header, employee data, rating scale, 5 individual goals (score 1-10, criterion, boss/collaborator comments, description, measurement), sum/average. P2 — 5 competencies + technical skills with scores/comments, sum/average. P3 — summaries, weighted total (goals 60% + competencies 40%), development plan (3 blocks), signature areas with dates (boss, collaborator, HR).
 - Goals data auto-populates from the goal definitions saved in Fase 1.
 - Test employee: "Datos Prueba" (EMP-000), active, tipo "operativo", company PLIHSA.
 - Employee selection filters: Evaluación Final form only shows employees of the active session company with matching employee_type; a common "employee not appearing" cause is a different active company in the header.
@@ -39,4 +40,4 @@
 - Exact schema of the system users table not yet inferred.
 - Other evaluation phases (before Fase 3) and non-Operativo evaluation workflows not yet documented.
 - Whether employees can belong to multiple companies is unconfirmed.
-- Whether user will eventually request selectable-text (searchable) PDFs is pending their decision.
+- User has not yet reviewed the new native-text PDF output; adjustments may follow their visual check.
