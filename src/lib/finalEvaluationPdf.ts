@@ -23,6 +23,9 @@ export interface FinalEvaluationPdfData {
   manager: string;
   evaluationDate: string;
   goals: { number: number; description: string; result: string; score: string; managerComments: string; employeeComments: string }[];
+  competencies: { number: number; description: string; score: string }[];
+  competencyManagerComments: string;
+  competencyEmployeeComments: string;
 }
 
 function fmtDate(iso: string): string {
@@ -333,22 +336,86 @@ function drawGoalsSection(doc: jsPDF, goals: FinalEvaluationPdfData['goals'], y:
   const scored = goals.filter((goal) => goal.score !== '');
   const total = scored.reduce((sum, goal) => sum + Number(goal.score), 0);
   const average = scored.length ? (total / scored.length).toFixed(1) : '0';
+  cursor = totalsRow(doc, cursor, 'Suma de Calificación Evaluación de Metas', String(total));
+  cursor = totalsRow(doc, cursor, 'Promedio de Calificación Evaluación de Metas', average);
+  return cursor;
+}
+
+function totalsRow(doc: jsPDF, cursor: number, label: string, value: string): number {
   const valueW = 30;
-  const totalsRows: [string, string][] = [
-    ['Suma de Calificación Evaluación de Metas', String(total)],
-    ['Promedio de Calificación Evaluación de Metas', average],
+  const h = Math.max(
+    8,
+    heightOf(wrap(doc, label, CW - valueW, 7.5).length, 8, 7.5),
+    heightOf(wrap(doc, value, valueW, 8).length, 8, 8),
+  );
+  cell(doc, M, cursor, CW - valueW, label, { bg: BLUE, color: [255, 255, 255], bold: true, fontSize: 7.5, minH: h, explicitH: h });
+  cell(doc, M + CW - valueW, cursor, valueW, value, { bg: GRAY, fontSize: 8, align: 'center', minH: h, explicitH: h });
+  return cursor + h;
+}
+
+function drawCompetenciesSection(doc: jsPDF, data: FinalEvaluationPdfData): number {
+  const colA = 44;
+  const colB = 60;
+  const colC = CW - colA - colB;
+  const labelsA = ['Calificación Escala Numérica', 'Calificación según el criterio de la escala'];
+
+  doc.addPage();
+  doc.setPage(doc.getNumberOfPages());
+  let cursor = M;
+  cursor += sectionTitle(doc, cursor, 'EVALUACION COMPETENCIAS CONDUCTUALES Y HABILIDADES TECNICAS (Valor 40%)');
+
+  data.competencies.forEach((competency) => {
+    const scoreText = competency.score ? `:  ${competency.score}` : '';
+    const criterion = criterionLabel(competency.score);
+    const h1 = heightOf(wrap(doc, `Puntaje de competencia ${competency.number}${scoreText}`, colB, 8).length, 8, 8);
+    let h2 = heightOf(wrap(doc, criterion, colB, 7.5).length, 8, 7.5);
+    const hMeta = 8;
+    const expText = competency.description ? `Explicación de la competencia conductual/habilidad:\n${competency.description}` : 'Explicación de la competencia conductual/habilidad:';
+    let hExp = Math.max(24, heightOf(wrap(doc, expText, colC, 7.5).length, 24, 7.5) + 4);
+    const leftTotal = h1 + h2;
+    const rightTotal = hMeta + hExp;
+    if (rightTotal > leftTotal) h2 += rightTotal - leftTotal;
+    if (leftTotal > rightTotal) hExp += leftTotal - rightTotal;
+    const blockH = Math.max(h1 + h2, hMeta + hExp);
+    cursor = ensureSpace(doc, cursor, blockH);
+
+    let rowY = cursor;
+    [h1, h2].forEach((height, index) => {
+      cell(doc, M, rowY, colA, labelsA[index], { bg: BLUE, color: [255, 255, 255], bold: true, fontSize: 7.5, minH: height, explicitH: height });
+      rowY += height;
+    });
+
+    rowY = cursor;
+    cell(doc, M + colA, rowY, colB, `Puntaje de competencia ${competency.number}${scoreText}`, { bold: true, fontSize: 8, minH: h1, explicitH: h1 });
+    rowY += h1;
+    cell(doc, M + colA, rowY, colB, criterion, { fontSize: 7.5, minH: h2, explicitH: h2 });
+
+    rowY = cursor;
+    cell(doc, M + colA + colB, rowY, colC, `Competencia Conductual/Habilidad No. ${competency.number}`, { bg: BLUE, color: [255, 255, 255], bold: true, align: 'center', fontSize: 8, minH: hMeta, explicitH: hMeta });
+    rowY += hMeta;
+    cell(doc, M + colA + colB, rowY, colC, expText, { fontSize: 7.5, minH: hExp, explicitH: hExp });
+    cursor += blockH;
+  });
+
+  cursor = ensureSpace(doc, cursor, 60);
+  cursor += sectionTitle(doc, cursor, 'Comentarios de la sección de Evaluación de Competencias Conductuales y Habilidades Técnicas');
+  const commentRows: [string, string][] = [
+    ['Comentarios Jefe Inmediato', data.competencyManagerComments],
+    ['Comentarios del Colaborador', data.competencyEmployeeComments],
   ];
-  totalsRows.forEach(([label, value]) => {
-    const h = Math.max(
-      8,
-      heightOf(wrap(doc, label, CW - valueW, 7.5).length, 8, 7.5),
-      heightOf(wrap(doc, value, valueW, 8).length, 8, 8),
-    );
-    cell(doc, M, cursor, CW - valueW, label, { bg: BLUE, color: [255, 255, 255], bold: true, fontSize: 7.5, minH: h, explicitH: h });
-    cell(doc, M + CW - valueW, cursor, valueW, value, { bg: GRAY, fontSize: 8, align: 'center', minH: h, explicitH: h });
+  commentRows.forEach(([label, value]) => {
+    const h = Math.max(14, heightOf(wrap(doc, label, colA, 7.5).length, 14, 7.5), heightOf(wrap(doc, value, CW - colA, 7.5).length, 14, 7.5));
+    cursor = ensureSpace(doc, cursor, h);
+    cell(doc, M, cursor, colA, label, { bg: BLUE, color: [255, 255, 255], bold: true, fontSize: 7.5, minH: h, explicitH: h });
+    cell(doc, M + colA, cursor, CW - colA, value, { fontSize: 7.5, minH: h, explicitH: h });
     cursor += h;
   });
 
+  const scored = data.competencies.filter((competency) => competency.score !== '');
+  const total = scored.reduce((sum, competency) => sum + Number(competency.score), 0);
+  const average = scored.length ? (total / scored.length).toFixed(1) : '0';
+  cursor = totalsRow(doc, cursor, 'Suma de Calificación Evaluación de Competencias Conductuales y Habilidades Técnicas', String(total));
+  cursor = totalsRow(doc, cursor, 'Promedio de Calificación evaluación de Competencias Conductuales y Habilidades Técnicas', average);
   return cursor;
 }
 
@@ -359,6 +426,7 @@ export async function generateFinalEvaluationPdf(data: FinalEvaluationPdfData): 
   let y = drawHeader(doc, data, logo);
   y = drawInfoSection(doc, data, y);
   y = drawRatingScale(doc, y);
-  drawGoalsSection(doc, data.goals, y);
+  y = drawGoalsSection(doc, data.goals, y);
+  drawCompetenciesSection(doc, data);
   return doc.output('blob');
 }
