@@ -322,7 +322,7 @@ function drawGoalsSection(doc: jsPDF, goals: FinalEvaluationPdfData['goals'], y:
     cell(doc, M + colA, rowY, colB, goal.employeeComments, { fontSize: 7.5, minH: h4, explicitH: h4 });
 
     rowY = cursor;
-    cell(doc, M + colA + colB, rowY, colC, `Meta\nNo. ${goal.number}`, { bg: BLUE, color: [255, 255, 255], bold: true, align: 'center', fontSize: 8, minH: hMeta, explicitH: hMeta });
+    cell(doc, M + colA + colB, rowY, colC, `Meta No. ${goal.number}`, { bg: BLUE, color: [255, 255, 255], bold: true, align: 'center', fontSize: 8, minH: hMeta, explicitH: hMeta });
     rowY += hMeta;
     cell(doc, M + colA + colB, rowY, colC, resultText, { fontSize: 7.5, minH: hRes, explicitH: hRes });
     rowY += hRes;
