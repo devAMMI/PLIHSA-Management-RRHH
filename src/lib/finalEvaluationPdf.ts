@@ -501,14 +501,5 @@ export async function generateFinalEvaluationPdf(data: FinalEvaluationPdfData): 
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'letter' });
   const logo = await loadLogo();
   drawFirstPage(doc, data, logo);
-  doc.addPage();
-  doc.setPage(doc.getNumberOfPages());
-
-  let y = drawCompetenciesPage(doc, data, M);
-  doc.addPage();
-  doc.setPage(doc.getNumberOfPages());
-
-  y = drawSummaryPage(doc, data, M);
-
   return doc.output('blob');
 }
