@@ -285,6 +285,8 @@ export function FinalEvaluationForm({ employeeType, evaluationId = null, onBack 
         competencies,
         competencyManagerComments,
         competencyEmployeeComments,
+        employeeSummary,
+        managerSummary,
       });
       downloadBlob(pdfBlob, fileName);
       setMessage('Evaluación guardada y PDF generado correctamente.')

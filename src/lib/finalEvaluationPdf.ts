@@ -26,6 +26,8 @@ export interface FinalEvaluationPdfData {
   competencies: { number: number; description: string; score: string }[];
   competencyManagerComments: string;
   competencyEmployeeComments: string;
+  employeeSummary: string;
+  managerSummary: string;
 }
 
 function fmtDate(iso: string): string {
@@ -419,6 +421,39 @@ function drawCompetenciesSection(doc: jsPDF, data: FinalEvaluationPdfData): numb
   return cursor;
 }
 
+function drawSummarySection(doc: jsPDF, data: FinalEvaluationPdfData): number {
+  doc.addPage();
+  doc.setPage(doc.getNumberOfPages());
+  let cursor = M;
+  cursor += sectionTitle(doc, cursor, 'RESUMEN FINAL DE DESEMPEÑO');
+
+  const summaryRows: [string, string][] = [
+    ['Resumen del desempeño por parte del colaborador', data.employeeSummary],
+    ['Resumen del desempeño por parte del Jefe', data.managerSummary],
+  ];
+  summaryRows.forEach(([label, value]) => {
+    const h = Math.max(20, heightOf(wrap(doc, label, 58, 7.5).length, 20, 7.5), heightOf(wrap(doc, value, CW - 58, 7.5).length, 20, 7.5));
+    cursor = ensureSpace(doc, cursor, h);
+    cell(doc, M, cursor, 58, label, { bg: BLUE, color: [255, 255, 255], bold: true, fontSize: 7.5, minH: h, explicitH: h });
+    cell(doc, M + 58, cursor, CW - 58, value, { fontSize: 7.5, minH: h, explicitH: h });
+    cursor += h;
+  });
+
+  const scoredGoals = data.goals.filter((goal) => goal.score !== '');
+  const goalsTotal = scoredGoals.reduce((sum, goal) => sum + Number(goal.score), 0);
+  const goalsAverage = scoredGoals.length ? goalsTotal / scoredGoals.length : 0;
+  const scoredCompetencies = data.competencies.filter((competency) => competency.score !== '');
+  const competenciesTotal = scoredCompetencies.reduce((sum, competency) => sum + Number(competency.score), 0);
+  const competenciesAverage = scoredCompetencies.length ? competenciesTotal / scoredCompetencies.length : 0;
+  const finalScore = (goalsAverage * 0.6 + competenciesAverage * 0.4).toFixed(1);
+
+  cursor = totalsRow(doc, cursor, 'Promedio de calificación evaluación de metas x Ponderación (60%)', (goalsAverage * 0.6).toFixed(1));
+  cursor = totalsRow(doc, cursor, 'Promedio de calificación evaluación de competencias conductuales y habilidades técnicas x Ponderación (40%)', (competenciesAverage * 0.4).toFixed(1));
+  cursor = totalsRow(doc, cursor, 'Promedio de desempeño total', finalScore);
+  cursor = totalsRow(doc, cursor, 'Criterio de la escala de cumplimiento', criterionLabel(finalScore));
+  return cursor;
+}
+
 export async function generateFinalEvaluationPdf(data: FinalEvaluationPdfData): Promise<Blob> {
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'letter' });
   const logo = await loadLogo();
@@ -428,5 +463,6 @@ export async function generateFinalEvaluationPdf(data: FinalEvaluationPdfData): 
   y = drawRatingScale(doc, y);
   y = drawGoalsSection(doc, data.goals, y);
   drawCompetenciesSection(doc, data);
+  drawSummarySection(doc, data);
   return doc.output('blob');
 }
