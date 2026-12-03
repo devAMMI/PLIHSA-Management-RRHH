@@ -28,11 +28,12 @@
 - Evaluación Final workflow (Operativo): "Nueva Definición" → scores/comments → "Guardar Borrador" → generate PDF → upload signed PDF (Pendiente de Firma) → "Finalizado". Status filters on main screen.
 - PDF generation: native text-based PDF (user-requested), selectable/searchable, replicating old html2canvas+jsPDF capture; PLIHSA logo as image; wired to "Guardar y PDF"; DB record is source of truth; signed PDF stored in Supabase storage as evidence.
 - Goals data auto-populates from Fase 1 goal definitions.
-- PDF structure is being rebuilt section-by-section from a stripped-down header-only base, following a reference capture/template ("la plantilla"), same format each section.
-- Header section (rebuild done): logo + title, doc code/version/review date, employee data, antigüedad/jefe/fecha, rating scale box (exact user-provided wording: Excede Expectativas 10 / Cumple 8-9 / Desempeño a Mejorar 6-7 / Debajo 1-5, with full descriptions). Box uses inner white content box, margins, content-measured width, auto height.
-- **Goals section (rebuild done): "EVALUACION METAS INDIVIDUALES (Valor 60%)" added below the scale** — centered title in blue band; per goal, a three-column block (blue labels, score with criterion and comments, and column with Meta No., Medición y Resultados, Descripción de la meta); ends with Suma and Promedio de calificaciones rows.
-- Page-break rule for goals: measure section title and each goal block before drawing; if a block doesn't fit fully on the page, jump to next page — blocks are never split mid-block (no orphaned titles or half-drawn rows).
-- Remaining sections still to rebuild: competencies, summaries, weighted total (goals 60% + competencies 40%), development plan (3 blocks), signatures.
+- PDF is rebuilt section-by-section from a stripped-down header-only base, following a reference capture/template ("la plantilla"), same format each section; each new section added without altering previously built ones.
+- Header (done): logo + title, doc code/version/review date, employee data, antigüedad/jefe/fecha, rating scale box (exact user-provided wording: Excede Expectativas 10 / Cumple 8-9 / Desempeño a Mejorar 6-7 / Debajo 1-5, with full descriptions). Inner white content box, margins, content-measured width, auto height.
+- Goals section (done): "EVALUACION METAS INDIVIDUALES (Valor 60%)" below the scale — centered title in blue band; per goal a three-column block (blue labels, score with criterion and comments, column with Meta No., Medición y Resultados, Descripción de la meta); ends with Suma and Promedio rows.
+- Competencies section (done): opens on a new page of the same document after goals: "EVALUACION COMPETENCIAS CONDUCTUALES Y HABILIDADES TECNICAS (Valor 40%)". Same template structure: per competency a three-column block (blue labels Calificación Escala Numérica / Calificación según el criterio; score with criterion; right side "Competencia Conductual/Habilidad No. N" with Explicación below), then Jefe Inmediato / Colaborador comment boxes, ending with Suma and Promedio rows. Data pulled from the form (competencies + comments).
+- Page-break rule: measure title and each block before drawing; if a block doesn't fit fully, jump to next page — blocks never split mid-block. Suma/Promedio rows computed via a shared function reused by goals and competencies sections.
+- Remaining sections still to rebuild: summaries, weighted total (goals 60% + competencies 40%), development plan (3 blocks), signatures.
 - Test employee: "Datos Prueba" (EMP-000), active, tipo "operativo", PLIHSA.
 - Evaluación Final employee filter: only active-session-company employees matching employee_type; common issue is a different active company in header.
 - Pre-existing TS errors in other screens (goal definitions, attachments) unrelated to PDF generator.
@@ -42,4 +43,4 @@
 - Roles beyond `superadmin` unknown; exact schema of the users table not inferred.
 - Other evaluation phases and non-Operativo workflows not documented.
 - Whether employees can belong to multiple companies unconfirmed.
-- Awaiting user review of goals section (fit, block heights, spacing) before continuing with competencies/summaries/weighted total/signatures.
+- Awaiting user review of the new competencies page (fit, spacing, texts) before continuing with summaries/weighted total/signatures.
