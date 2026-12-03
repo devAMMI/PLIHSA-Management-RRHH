@@ -18,7 +18,10 @@ export async function generatePDF(elementId: string, fileName: string): Promise<
       : [await renderLegacyPage(element, elementId)];
 
     renderedPages.forEach((canvas, index) => {
-      if (!canvas) return;
+      if (!canvas || canvas.width === 0 || canvas.height === 0) {
+        console.error('Skipping empty canvas for page', index);
+        return;
+      }
       if (index > 0) pdf.addPage();
       const pageWidth = pdf.internal.pageSize.getWidth() - 20;
       const pageHeight = pdf.internal.pageSize.getHeight() - 20;
@@ -26,7 +29,11 @@ export async function generatePDF(elementId: string, fileName: string): Promise<
       const imageWidth = canvas.width * scale;
       const imageHeight = canvas.height * scale;
       const x = (pdf.internal.pageSize.getWidth() - imageWidth) / 2;
-      pdf.addImage(canvas.toDataURL('image/png'), 'PNG', x, 10, imageWidth, imageHeight);
+      try {
+        pdf.addImage(canvas, 'PNG', x, 10, imageWidth, imageHeight);
+      } catch {
+        pdf.addImage(canvas.toDataURL('image/png'), 'PNG', x, 10, imageWidth, imageHeight);
+      }
     });
 
     return pdf.output('blob');
@@ -58,20 +65,26 @@ function expandFieldsForCapture(root: HTMLElement): { expanded: ExpandedField[];
     textarea.style.overflow = 'visible';
   });
 
-  root.querySelectorAll<HTMLInputElement>('input').forEach((input) => {
-    if (input.type === 'date' || input.type === 'checkbox' || input.type === 'radio') return;
-    if (input.scrollWidth <= input.clientWidth + 2) return;
+  root.querySelectorAll<HTMLInputElement>('[data-pdf-header-info] input').forEach((input) => {
     const computed = window.getComputedStyle(input);
     const replacement = document.createElement('div');
-    replacement.textContent = input.value;
+    replacement.textContent = input.type === 'date' && input.value
+      ? input.value.split('-').reverse().join('/')
+      : input.value;
     replacement.className = input.className;
     replacement.style.cssText = input.style.cssText;
+    replacement.style.boxSizing = 'border-box';
+    replacement.style.display = 'flex';
+    replacement.style.alignItems = 'center';
+    replacement.style.width = '100%';
+    replacement.style.minHeight = `${Math.max(input.getBoundingClientRect().height, 36)}px`;
+    replacement.style.height = 'auto';
     replacement.style.whiteSpace = 'normal';
+    replacement.style.overflow = 'visible';
     replacement.style.wordBreak = 'break-word';
-    replacement.style.minHeight = '36px';
-    replacement.style.lineHeight = '20px';
     replacement.style.padding = computed.padding;
     replacement.style.font = computed.font;
+    replacement.style.lineHeight = computed.lineHeight;
     replacement.style.color = computed.color;
     replacement.style.backgroundColor = computed.backgroundColor;
     input.parentElement?.insertBefore(replacement, input);

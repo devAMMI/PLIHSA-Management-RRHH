@@ -350,8 +350,8 @@ export function FinalEvaluationForm({ employeeType, evaluationId = null, onBack 
         </section>
 
         <div id="final-evaluation-document" className="min-w-0 overflow-hidden rounded-lg border border-slate-200 bg-white text-slate-900 shadow-lg">
-        <div data-pdf-page="1" className="contents">
-        <div className="lg:col-span-2"><DocumentHeader employeeType={employeeType} /></div>
+        <div data-pdf-page="1" className="flex flex-col gap-0">
+        <DocumentHeader employeeType={employeeType} />
 
         <section data-pdf-header-info="true" className="text-sm font-semibold">
           <InfoRow label="Nombre del Colaborador:" value={selectedEmployee ? `${selectedEmployee.first_name} ${selectedEmployee.last_name}` : ''} onChange={() => {}} readOnly />
@@ -373,14 +373,14 @@ export function FinalEvaluationForm({ employeeType, evaluationId = null, onBack 
         </section>
         </div>
 
-        <div data-pdf-page="2" className="contents">
-        <section className="border-t border-slate-400 lg:col-span-2">
+        <div data-pdf-page="2">
+        <section className="border-t border-slate-400">
           <CompetenciesPage competencies={competencies} onChange={updateCompetency} managerComments={competencyManagerComments} employeeComments={competencyEmployeeComments} onManagerCommentsChange={setCompetencyManagerComments} onEmployeeCommentsChange={setCompetencyEmployeeComments} total={totalCompetencyScore} average={averageCompetencyScore} />
         </section>
         </div>
 
-        <div data-pdf-page="3" className="contents">
-        <section className="border-t border-slate-400 lg:col-span-2">
+        <div data-pdf-page="3">
+        <section className="border-t border-slate-400">
           <FinalSummaryPage employeeSummary={employeeSummary} managerSummary={managerSummary} onEmployeeSummaryChange={setEmployeeSummary} onManagerSummaryChange={setManagerSummary} totalGoals={totalScore} averageGoals={averageScore} totalCompetencies={totalCompetencyScore} averageCompetencies={averageCompetencyScore} finalScore={finalPerformanceScore} developmentPlans={developmentPlans} onDevelopmentChange={updateDevelopmentPlan} signatures={signatures} onSignatureChange={updateSignature} />
         </section>
         </div>
