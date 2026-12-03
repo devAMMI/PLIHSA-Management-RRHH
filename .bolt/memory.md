@@ -18,7 +18,7 @@
 - Layout: lateral menu; evaluation screens use a left panel for employee search/selection and a central document form; sections color-coded (e.g., "Operativo" in orange).
 - Company selector in header, top-right, next to the user's name.
 - PDF report: blue/gray palette, header with PLIHSA logo + doc code PL-RH-P-002-F02 (with version and review date); scores as "Puntaje de la meta N: X" with highlighted number; dates in day/month/year.
-- PDF layout rules: automatic measurement to avoid orphaned titles, split rows, overlapping content; page breaks only when content no longer fits.
+- PDF layout rules: automatic measurement to avoid orphaned titles, split rows, overlapping content; page breaks only when content no longer fits; text blocks must fit fully inside bordered boxes (inner content box with own margins and auto height from content).
 
 ## Decisions, constraints & rationale
 
@@ -28,16 +28,17 @@
 - Evaluación Final workflow (Operativo): "Nueva Definición" → scores/comments → "Guardar Borrador" → generate PDF → upload signed PDF (Pendiente de Firma) → "Finalizado". Status filters on main screen.
 - PDF generation: native text-based PDF (user-requested), selectable/searchable, replicating old html2canvas+jsPDF capture; PLIHSA logo as image; wired to "Guardar y PDF"; DB record is source of truth; signed PDF stored in Supabase storage as evidence.
 - Goals data auto-populates from Fase 1 goal definitions.
-- PDF target structure: P1 header/employee data/rating scale/5 goals + sums; P2 competencies + technical skills; P3 summaries, weighted total (goals 60% + competencies 40%), development plan (3 blocks), signatures. Rating scale in a bordered box, blue title: Excede Expectativas (10), Cumple Expectativas (8-9), Desempeño a Mejorar (6-7), Debajo de Expectativas (1-5).
-- **Current state: PDF generator stripped down to only the header section per user request ("borra todo solo genera el encabezado como la captura")** — now generates only: logo + title, doc code/version/review date, employee data, antigüedad/jefe/fecha, and rating scale box. All goals, competencies, summaries, development plan, and signatures removed; data sent to PDF simplified so no other path adds content. Project compiles.
+- Current PDF target structure: header/employee data/rating scale box, then competencies, summaries, weighted total (goals 60% + competencies 40%), development plan (3 blocks), signatures.
+- **Current state: PDF generator stripped down to only the header section per user request ("borra todo solo genera el encabezado como la captura")** — only: logo + title, doc code/version/review date, employee data, antigüedad/jefe/fecha, and rating scale box. All goals, competencies, summaries, development plan, and signatures removed; data sent to PDF simplified so no other path adds content.
+- Rating scale box (current exact wording, user-provided): Excede Expectativas (10): "Consistentemente desempeña y cumple los requerimientos más allá de los estándares, entregando resultados de alta calidad y excelencia." / Cumple Expectativas (8-9): "Consistentemente desempeña y cumple los requerimientos, entregando calidad en los resultados." / Desempeño a Mejorar (6-7): "No es consistente en el desempeño y cumplimiento de los requerimientos o entrega de resultados, pero demuestra deseo de mejorar su desempeño para cumplir los requerimientos y entregar resultados de calidad." / Debajo de Expectativas (1-5): "Falla consistentemente en el desempeño y cumplimiento de los requerimientos y no entrega resultados de calidad".
+- Latest fix: rating scale box reworked with an inner white content box, top/bottom margins, content-measured text width, and auto height from all lines so the four descriptions fit fully inside the border. Project compiles.
 - Test employee: "Datos Prueba" (EMP-000), active, tipo "operativo", PLIHSA.
 - Evaluación Final employee filter: only active-session-company employees matching employee_type; common issue is a different active company in header.
 - Pre-existing TS errors in other screens (goal definitions, attachments) unrelated to PDF generator.
-- Full Page 1 reference previously rebuilt (header, employee info, bordered rating-scale box) and visually confirmed path forward exists; next step is user review of the stripped-down header-only PDF.
 
 ## Open questions & assumptions
 
 - Roles beyond `superadmin` unknown; exact schema of the users table not inferred.
 - Other evaluation phases and non-Operativo workflows not documented.
 - Whether employees can belong to multiple companies unconfirmed.
-- Awaiting user review of header-only PDF before deciding whether to rebuild remaining sections (goals, competencies, summaries, signatures) on this base.
+- Awaiting user review of header-only PDF (with fixed rating scale box) before deciding whether to rebuild remaining sections (goals, competencies, summaries, signatures) on this base.
