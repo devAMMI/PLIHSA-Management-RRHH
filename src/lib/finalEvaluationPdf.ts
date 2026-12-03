@@ -239,6 +239,8 @@ function drawRatingScale(doc: jsPDF, y: number): number {
   doc.rect(M, y + titleH, CW, contentH, 'FD');
 
   doc.setTextColor(...DARK);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(fontSize);
   let textY = y + titleH + 4;
   paragraphLines.forEach((lines) => {
     lines.forEach((line) => {
