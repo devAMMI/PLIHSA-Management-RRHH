@@ -95,7 +95,7 @@ export function FinalEvaluationForm({ employeeType, evaluationId = null, onBack 
       const existing = data as { employee_id: string; employee_position: string | null; department: string | null; sub_department: string | null; hire_date: string | null; evaluation_date?: string | null; review_date?: string | null; manager_name?: string | null; employee_summary?: string | null; manager_summary?: string | null; workflow_status?: string | null; signed_document_url?: string | null; signed_document_filename?: string | null; [key: string]: string | null | undefined };
       const employee = employees.find((item) => item.id === existing.employee_id);
       if (!employee) return;
-      handleSelectEmployee(employee);
+      setSelectedEmployee(employee);
       setPosition(existing.employee_position || employee.position || '');
       setDepartment(existing.department || employee.department?.name || '');
       setSubDepartment(existing.sub_department || employee.sub_department?.name || '');
@@ -124,6 +124,32 @@ export function FinalEvaluationForm({ employeeType, evaluationId = null, onBack 
           setCompetencyManagerComments(competencyData.find((item: { manager_comments: string | null }) => item.manager_comments)?.manager_comments || '');
           setCompetencyEmployeeComments(competencyData.find((item: { employee_comments: string | null }) => item.employee_comments)?.employee_comments || '');
         }
+      }
+
+      const goalsTable = employeeType === 'administrativo' ? 'final_evaluation_individual_goals' : 'operative_evaluation_goals';
+      const { data: goalData, error: goalDataError } = await supabase
+        .from(goalsTable)
+        .select('goal_number, goal_description, numeric_score, measurement_results, manager_comments, employee_comments')
+        .eq('evaluation_id', evaluationId)
+        .order('goal_number');
+      if (goalDataError) throw goalDataError;
+      if (goalData && goalData.length > 0) {
+        const savedGoals = goalData;
+        setGoals([1, 2, 3, 4, 5].map((number) => {
+          const saved = savedGoals.find((item: { goal_number: number }) => item.goal_number === number);
+          return saved
+            ? {
+                number,
+                description: saved.goal_description || '',
+                result: saved.measurement_results || '',
+                score: saved.numeric_score ? String(saved.numeric_score) : '',
+                managerComments: saved.manager_comments || '',
+                employeeComments: saved.employee_comments || '',
+              }
+            : createGoal(number);
+        }));
+      } else {
+        await loadDefinitionForEmployee(existing.employee_id);
       }
     };
     loadExistingEvaluation();
@@ -178,12 +204,13 @@ export function FinalEvaluationForm({ employeeType, evaluationId = null, onBack 
         .order('goal_number');
 
       if (goalsData && goalsData.length > 0) {
-        setGoals([1, 2, 3, 4, 5].map((num) => {
+        setGoals((current) => [1, 2, 3, 4, 5].map((num) => {
           const found = goalsData.find((d: { goal_number: number }) => d.goal_number === num);
-          return found ? { ...createGoal(num), description: found.goal_description || '' } : createGoal(num);
+          if (!found) return current.find((g) => g.number === num) || createGoal(num);
+          return { ...createGoal(num), description: found.goal_description || '', result: found.measurement_and_expected_results || '' };
         }));
       } else {
-        setGoals([1, 2, 3, 4, 5].map(createGoal));
+        setGoals((current) => current);
       }
     } catch (err) {
       console.error('Error loading definition:', err);
@@ -269,6 +296,21 @@ export function FinalEvaluationForm({ employeeType, evaluationId = null, onBack 
           .upsert(competencyRows, { onConflict: 'evaluation_id,competency_number' });
         if (competenciesError) throw competenciesError;
       }
+
+      const goalRows = goals.map((goal) => ({
+        evaluation_id: savedEvaluationId,
+        goal_number: goal.number,
+        goal_description: goal.description || null,
+        numeric_score: goal.score ? Number(goal.score) : null,
+        measurement_results: goal.result || null,
+        manager_comments: goal.managerComments || null,
+        employee_comments: goal.employeeComments || null,
+      }));
+      const goalsTable = employeeType === 'administrativo' ? 'final_evaluation_individual_goals' : 'operative_evaluation_goals';
+      const { error: goalsError } = await supabase
+        .from(goalsTable)
+        .upsert(goalRows, { onConflict: 'evaluation_id,goal_number' });
+      if (goalsError) throw goalsError;
 
       const fileName = `Evaluacion_Final_${employeeType === 'administrativo' ? 'Administrativo' : 'Operativo'}.pdf`;
       const pdfBlob = await generateFinalEvaluationPdf({
