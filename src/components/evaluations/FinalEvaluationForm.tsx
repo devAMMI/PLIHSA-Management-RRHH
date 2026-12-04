@@ -66,6 +66,7 @@ export function FinalEvaluationForm({ employeeType, evaluationId = null, onBack 
   const [evaluationDate, setEvaluationDate] = useState(new Date().toISOString().slice(0, 10));
   const [goals, setGoals] = useState<Goal[]>([1, 2, 3, 4, 5].map(createGoal));
   const [competencies, setCompetencies] = useState<Competency[]>([1, 2, 3, 4, 5].map(createCompetency));
+  const [definedCompetencies, setDefinedCompetencies] = useState<Record<number, string>>({});
   const [competencyManagerComments, setCompetencyManagerComments] = useState('');
   const [competencyEmployeeComments, setCompetencyEmployeeComments] = useState('');
   const [employeeSummary, setEmployeeSummary] = useState('');
@@ -150,6 +151,7 @@ export function FinalEvaluationForm({ employeeType, evaluationId = null, onBack 
       } else {
         await loadDefinitionForEmployee(existing.employee_id);
       }
+      await loadCompetencyDefinitions(existing.employee_id);
     };
     loadExistingEvaluation();
   }, [evaluationId, employeeType, employees.length]);
@@ -224,6 +226,36 @@ export function FinalEvaluationForm({ employeeType, evaluationId = null, onBack 
     setHireDate(emp.hire_date || '');
     setManager(emp.manager ? `${emp.manager.first_name} ${emp.manager.last_name}` : '');
     loadDefinitionForEmployee(emp.id);
+    loadCompetencyDefinitions(emp.id);
+  };
+
+  const loadCompetencyDefinitions = async (employeeId: string) => {
+    try {
+      const defTable = employeeType === 'administrativo' ? 'goal_definitions' : 'operative_goal_definitions';
+      const compTable = employeeType === 'administrativo' ? 'competency_behaviors' : 'operative_safety_standards';
+      const numberField = employeeType === 'administrativo' ? 'behavior_number' : 'standard_number';
+      const descriptionField = employeeType === 'administrativo' ? 'behavior_description' : 'standard_description';
+      const { data: defs } = await supabase
+        .from(defTable)
+        .select('id')
+        .eq('employee_id', employeeId)
+        .order('created_at', { ascending: false })
+        .limit(1);
+      if (!defs || defs.length === 0) { setDefinedCompetencies({}); return; }
+      const { data: compData } = await supabase
+        .from(compTable)
+        .select(`${numberField}, ${descriptionField}`)
+        .eq('goal_definition_id', defs[0].id)
+        .order(numberField);
+      const next: Record<number, string> = {};
+      (compData || []).forEach((item: Record<string, string | null>) => {
+        const number = Number(item[numberField]);
+        if (number) next[number] = item[descriptionField] || '';
+      });
+      setDefinedCompetencies(next);
+    } catch (err) {
+      console.error('Error loading competency definitions:', err);
+    }
   };
 
   const scoredGoals = goals.filter((goal) => goal.score !== '');
@@ -323,6 +355,7 @@ export function FinalEvaluationForm({ employeeType, evaluationId = null, onBack 
         evaluationDate,
         goals,
         competencies,
+        definedCompetencies,
         competencyManagerComments,
         competencyEmployeeComments,
         employeeSummary,
@@ -433,7 +466,7 @@ export function FinalEvaluationForm({ employeeType, evaluationId = null, onBack 
 
         <div data-pdf-page="2">
         <section className="border-t border-slate-400">
-          <CompetenciesPage competencies={competencies} onChange={updateCompetency} managerComments={competencyManagerComments} employeeComments={competencyEmployeeComments} onManagerCommentsChange={setCompetencyManagerComments} onEmployeeCommentsChange={setCompetencyEmployeeComments} total={totalCompetencyScore} average={averageCompetencyScore} />
+          <CompetenciesPage competencies={competencies} definedCompetencies={definedCompetencies} onChange={updateCompetency} managerComments={competencyManagerComments} employeeComments={competencyEmployeeComments} onManagerCommentsChange={setCompetencyManagerComments} onEmployeeCommentsChange={setCompetencyEmployeeComments} total={totalCompetencyScore} average={averageCompetencyScore} />
         </section>
         </div>
 
@@ -589,10 +622,10 @@ function SignatureRow({ label, value, date, onValueChange, onDateChange }: { lab
   </div>;
 }
 
-function CompetenciesPage({ competencies, onChange, managerComments, employeeComments, onManagerCommentsChange, onEmployeeCommentsChange, total, average }: { competencies: Competency[]; onChange: (index: number, key: keyof Competency, value: string) => void; managerComments: string; employeeComments: string; onManagerCommentsChange: (value: string) => void; onEmployeeCommentsChange: (value: string) => void; total: number; average: string }) {
+function CompetenciesPage({ competencies, definedCompetencies, onChange, managerComments, employeeComments, onManagerCommentsChange, onEmployeeCommentsChange, total, average }: { competencies: Competency[]; definedCompetencies: Record<number, string>; onChange: (index: number, key: keyof Competency, value: string) => void; managerComments: string; employeeComments: string; onManagerCommentsChange: (value: string) => void; onEmployeeCommentsChange: (value: string) => void; total: number; average: string }) {
   return <div className="text-sm font-semibold">
     <SectionTitle centered>EVALUACION COMPETENCIAS CONDUCTUALES Y HABILIDADES TECNICAS <span className="font-normal">(40%)</span></SectionTitle>
-    {competencies.map((competency, index) => <CompetencyBlock key={competency.number} competency={competency} onChange={(key, value) => onChange(index, key, value)} />)}
+    {competencies.map((competency, index) => <CompetencyBlock key={competency.number} competency={competency} definedName={definedCompetencies[competency.number]} onChange={(key, value) => onChange(index, key, value)} />)}
     <div className="border-t border-slate-400">
       <div className="bg-[#24557e] px-2 py-1.5 text-center text-xs font-bold text-white">Comentarios de la sección de Evaluación de Competencias Conductuales y Habilidades Técnicas</div>
       <div className="grid grid-cols-[195px_1fr] border-b border-slate-400 max-md:grid-cols-1"><BlueLabel>Comentarios Jefe Inmediato</BlueLabel><textarea value={managerComments} onChange={(event) => onManagerCommentsChange(event.target.value)} rows={3} className="min-h-[72px] resize-none bg-white p-2 text-xs font-normal outline-none focus:bg-blue-50" /></div>
@@ -602,11 +635,12 @@ function CompetenciesPage({ competencies, onChange, managerComments, employeeCom
   </div>;
 }
 
-function CompetencyBlock({ competency, onChange }: { competency: Competency; onChange: (key: keyof Competency, value: string) => void }) {
+function CompetencyBlock({ competency, definedName, onChange }: { competency: Competency; definedName?: string; onChange: (key: keyof Competency, value: string) => void }) {
+  const headerTitle = definedName ? `Competencia Conductual/Habilidad No. ${competency.number}: ${definedName}` : `Competencia Conductual/Habilidad No. ${competency.number}`;
   return <div className="grid grid-cols-[195px_235px_1fr] border-t border-slate-400 max-md:grid-cols-1">
     <div className="bg-[#24557e] text-[11px] font-bold leading-tight text-white"><div className="min-h-[32px] border-b border-white/30 p-2">Calificación Escala Numérica</div><div className="min-h-[76px] p-2">Calificación según el criterio de la escala</div></div>
     <div className="border-r border-slate-400 bg-white text-xs"><div className="min-h-[32px] border-b border-slate-400 p-2"><label className="font-semibold">Puntaje de competencia {competency.number}<select value={competency.score} onChange={(event) => onChange('score', event.target.value)} className="ml-2 rounded border border-slate-300 px-1 py-0.5 font-semibold outline-none focus:border-blue-700"><option value="">—</option>{scoreOptions.map((score) => <option key={score} value={score}>{score}</option>)}</select></label></div><div className="min-h-[76px] p-2 text-slate-500">{criterionLabel(competency.score)}</div></div>
-    <div className="min-w-0"><div className="min-h-[32px] border-b border-slate-400 bg-[#24557e] p-2 text-center text-xs font-bold text-white">Competencia Conductual/Habilidad<br />No. {competency.number}</div><label className="block p-2 text-xs font-bold">Explicación de la competencia conductual/habilidad:<textarea rows={4} value={competency.description} onChange={(event) => onChange('description', event.target.value)} className="mt-1 block min-h-[76px] w-full resize-none border border-slate-200 p-2 text-xs font-normal outline-none focus:border-blue-700" /></label></div>
+    <div className="min-w-0"><div className="min-h-[32px] border-b border-slate-400 bg-[#24557e] p-2 text-center text-xs font-bold text-white">{headerTitle}</div><label className="block p-2 text-xs font-bold">Explicación de la competencia conductual/habilidad:<textarea rows={4} value={competency.description} onChange={(event) => onChange('description', event.target.value)} className="mt-1 block min-h-[76px] w-full resize-none border border-slate-200 p-2 text-xs font-normal outline-none focus:border-blue-700" /></label></div>
   </div>;
 }
 

@@ -25,6 +25,7 @@ export interface FinalEvaluationPdfData {
   evaluationDate: string;
   goals: { number: number; description: string; result: string; score: string; managerComments: string; employeeComments: string }[];
   competencies: { number: number; description: string; score: string }[];
+  definedCompetencies?: Record<number, string>;
   competencyManagerComments: string;
   competencyEmployeeComments: string;
   employeeSummary: string;
@@ -407,9 +408,11 @@ function drawCompetenciesSection(doc: jsPDF, data: FinalEvaluationPdfData): numb
   data.competencies.forEach((competency) => {
     const scoreText = competency.score ? `:  ${competency.score}` : '';
     const criterion = criterionLabel(competency.score);
+    const definedName = data.definedCompetencies?.[competency.number];
+    const competencyHeader = `Competencia Conductual/Habilidad No. ${competency.number}${definedName ? `: ${definedName}` : ''}`;
     const h1 = heightOf(wrap(doc, `Puntaje de competencia ${competency.number}${scoreText}`, colB, 8).length, 8, 8);
     let h2 = heightOf(wrap(doc, criterion, colB, 7.5).length, 8, 7.5);
-    const hMeta = 8;
+    const hMeta = Math.max(8, heightOf(wrap(doc, competencyHeader, colC, 8).length, 8, 8));
     const expText = competency.description ? `Explicación de la competencia conductual/habilidad:\n${competency.description}` : 'Explicación de la competencia conductual/habilidad:';
     let hExp = Math.max(24, heightOf(wrap(doc, expText, colC, 7.5).length, 24, 7.5) + 4);
     const leftTotal = h1 + h2;
@@ -431,7 +434,7 @@ function drawCompetenciesSection(doc: jsPDF, data: FinalEvaluationPdfData): numb
     cell(doc, M + colA, rowY, colB, criterion, { fontSize: 7.5, minH: h2, explicitH: h2 });
 
     rowY = cursor;
-    cell(doc, M + colA + colB, rowY, colC, `Competencia Conductual/Habilidad No. ${competency.number}`, { bg: BLUE, color: [255, 255, 255], bold: true, align: 'center', fontSize: 8, minH: hMeta, explicitH: hMeta });
+    cell(doc, M + colA + colB, rowY, colC, competencyHeader, { bg: BLUE, color: [255, 255, 255], bold: true, align: 'center', fontSize: 8, minH: hMeta, explicitH: hMeta });
     rowY += hMeta;
     cell(doc, M + colA + colB, rowY, colC, expText, { fontSize: 7.5, minH: hExp, explicitH: hExp });
     cursor += blockH;
