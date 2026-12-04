@@ -4,7 +4,7 @@ const BLUE: [number, number, number] = [36, 85, 126];
 const GRAY: [number, number, number] = [217, 217, 217];
 const BORDER: [number, number, number] = [100, 116, 139];
 const DARK: [number, number, number] = [15, 23, 42];
-const PDF_FONT = 'NotoSans';
+const PDF_FONT = 'DejaVuSans';
 
 const PAGE_W = 215.9;
 const PAGE_H = 279.4;
@@ -92,8 +92,8 @@ function cell(doc: jsPDF, x: number, y: number, w: number, text: string, style: 
 
 async function loadPdfFonts(doc: jsPDF): Promise<void> {
   const fonts = [
-    { url: '/fonts/NotoSans-Regular.ttf', file: 'NotoSans-Regular.ttf', style: 'normal' as const },
-    { url: '/fonts/NotoSans-Bold.ttf', file: 'NotoSans-Bold.ttf', style: 'bold' as const },
+    { url: '/fonts/DejaVuSans.ttf', file: 'DejaVuSans.ttf', style: 'normal' as const },
+    { url: '/fonts/DejaVuSans-Bold.ttf', file: 'DejaVuSans-Bold.ttf', style: 'bold' as const },
   ];
 
   await Promise.all(fonts.map(async ({ url, file, style }) => {
