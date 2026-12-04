@@ -40,9 +40,12 @@ function fmtDate(iso: string): string {
 
 function wrap(doc: jsPDF, text: string, width: number, fontSize: number): string[] {
   doc.setFontSize(fontSize);
-  const clean = (text || '').trim();
-  if (!clean) return [];
-  return doc.splitTextToSize(clean, width - PAD * 2) as string[];
+  const normalized = (text || '').replace(/\u00a0/g, ' ').replace(/\r\n?/g, '\n');
+  if (!normalized.trim()) return [];
+  return normalized.split('\n').flatMap((paragraph) => {
+    const clean = paragraph.trim();
+    return clean ? doc.splitTextToSize(clean, Math.max(width - PAD * 2, 1)) as string[] : [''];
+  });
 }
 
 function heightOf(lines: number, minH: number, fontSize: number): number {
@@ -297,15 +300,23 @@ function drawGoalsSection(doc: jsPDF, goals: FinalEvaluationPdfData['goals'], y:
   goals.forEach((goal) => {
     const scoreText = goal.score ? `:  ${goal.score}` : '';
     const criterion = criterionLabel(goal.score);
-    const h1 = heightOf(wrap(doc, `Puntaje de la meta ${goal.number}${scoreText}`, colB, 8).length, 8, 8);
-    const h2 = heightOf(wrap(doc, criterion, colB, 7.5).length, 8, 7.5);
-    const h3 = heightOf(wrap(doc, goal.managerComments, colB, 7.5).length, 14, 7.5);
-    let h4 = heightOf(wrap(doc, goal.employeeComments, colB, 7.5).length, 14, 7.5);
+    doc.setFont('helvetica', 'bold');
+    const scoreLines = wrap(doc, `Puntaje de la meta ${goal.number}${scoreText}`, colB, 8);
+    const h1 = heightOf(scoreLines.length, 8, 8);
+    doc.setFont('helvetica', 'normal');
+    const criterionLines = wrap(doc, criterion, colB, 7.5);
+    const managerCommentLines = wrap(doc, goal.managerComments, colB, 7.5);
+    const employeeCommentLines = wrap(doc, goal.employeeComments, colB, 7.5);
+    const h2 = heightOf(criterionLines.length, 8, 7.5);
+    const h3 = heightOf(managerCommentLines.length, 14, 7.5);
+    let h4 = heightOf(employeeCommentLines.length, 14, 7.5);
     const hMeta = h1 + h2;
     const resultText = goal.result ? `Medición y Resultados:\n${goal.result}` : 'Medición y Resultados:';
     const descriptionText = goal.description ? `Descripción de la meta\n${goal.description}` : 'Descripción de la meta';
-    const hRes = Math.max(24, heightOf(wrap(doc, resultText, colC, 7.5).length, 24, 7.5) + 4);
-    let hDesc = Math.max(18, heightOf(wrap(doc, descriptionText, colC, 7.5).length, 18, 7.5) + 4);
+    const resultLines = wrap(doc, resultText, colC, 7.5);
+    const descriptionLines = wrap(doc, descriptionText, colC, 7.5);
+    const hRes = Math.max(24, heightOf(resultLines.length, 24, 7.5) + 4);
+    let hDesc = Math.max(18, heightOf(descriptionLines.length, 18, 7.5) + 4);
     const leftTotal = h1 + h2 + h3 + h4;
     const rightTotal = hMeta + hRes + hDesc;
     if (rightTotal > leftTotal) h4 += rightTotal - leftTotal;
@@ -320,20 +331,20 @@ function drawGoalsSection(doc: jsPDF, goals: FinalEvaluationPdfData['goals'], y:
     });
 
     rowY = cursor;
-    cell(doc, M + colA, rowY, colB, `Puntaje de la meta ${goal.number}${scoreText}`, { bold: true, fontSize: 8, minH: h1, explicitH: h1 });
+    cellLines(doc, M + colA, rowY, colB, scoreLines, { bold: true, fontSize: 8, minH: h1, explicitH: h1 });
     rowY += h1;
-    cell(doc, M + colA, rowY, colB, criterion, { fontSize: 7.5, minH: h2, explicitH: h2 });
+    cellLines(doc, M + colA, rowY, colB, criterionLines, { fontSize: 7.5, minH: h2, explicitH: h2 });
     rowY += h2;
-    cell(doc, M + colA, rowY, colB, goal.managerComments, { fontSize: 7.5, minH: h3, explicitH: h3 });
+    cellLines(doc, M + colA, rowY, colB, managerCommentLines, { fontSize: 7.5, minH: h3, explicitH: h3 });
     rowY += h3;
-    cell(doc, M + colA, rowY, colB, goal.employeeComments, { fontSize: 7.5, minH: h4, explicitH: h4 });
+    cellLines(doc, M + colA, rowY, colB, employeeCommentLines, { fontSize: 7.5, minH: h4, explicitH: h4 });
 
     rowY = cursor;
     cell(doc, M + colA + colB, rowY, colC, `Meta No. ${goal.number}`, { bg: BLUE, color: [255, 255, 255], bold: true, align: 'center', fontSize: 8, minH: hMeta, explicitH: hMeta });
     rowY += hMeta;
-    cell(doc, M + colA + colB, rowY, colC, resultText, { fontSize: 7.5, minH: hRes, explicitH: hRes });
+    cellLines(doc, M + colA + colB, rowY, colC, resultLines, { fontSize: 7.5, minH: hRes, explicitH: hRes });
     rowY += hRes;
-    cell(doc, M + colA + colB, rowY, colC, descriptionText, { fontSize: 7.5, minH: hDesc, explicitH: hDesc });
+    cellLines(doc, M + colA + colB, rowY, colC, descriptionLines, { fontSize: 7.5, minH: hDesc, explicitH: hDesc });
     cursor += blockH;
   });
 
