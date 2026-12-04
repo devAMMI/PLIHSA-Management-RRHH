@@ -301,7 +301,7 @@ function drawGoalsSection(doc: jsPDF, goals: FinalEvaluationPdfData['goals'], y:
     const h2 = heightOf(wrap(doc, criterion, colB, 7.5).length, 8, 7.5);
     const h3 = heightOf(wrap(doc, goal.managerComments, colB, 7.5).length, 14, 7.5);
     let h4 = heightOf(wrap(doc, goal.employeeComments, colB, 7.5).length, 14, 7.5);
-    const hMeta = 8;
+    const hMeta = h1 + h2;
     const resultText = goal.result ? `Medición y Resultados:\n${goal.result}` : 'Medición y Resultados:';
     const descriptionText = goal.description ? `Descripción de la meta\n${goal.description}` : 'Descripción de la meta';
     const hRes = Math.max(24, heightOf(wrap(doc, resultText, colC, 7.5).length, 24, 7.5) + 4);
