@@ -4,6 +4,7 @@ const BLUE: [number, number, number] = [36, 85, 126];
 const GRAY: [number, number, number] = [217, 217, 217];
 const BORDER: [number, number, number] = [100, 116, 139];
 const DARK: [number, number, number] = [15, 23, 42];
+const PDF_FONT = 'NotoSans';
 
 const PAGE_W = 215.9;
 const PAGE_H = 279.4;
@@ -73,7 +74,7 @@ function cellLines(doc: jsPDF, x: number, y: number, w: number, lines: string[],
   doc.setLineWidth(0.25);
   doc.rect(x, y, w, h, 'S');
   doc.setTextColor(...(style.color ?? DARK));
-  doc.setFont('helvetica', style.bold ? 'bold' : 'normal');
+  doc.setFont(PDF_FONT, style.bold ? 'bold' : 'normal');
   doc.setFontSize(fontSize);
   const lineHeight = LINE * fontSize / 8;
   let textY = y + (h - lines.length * lineHeight) / 2 + fontSize * 0.32;
@@ -87,6 +88,26 @@ function cellLines(doc: jsPDF, x: number, y: number, w: number, lines: string[],
 
 function cell(doc: jsPDF, x: number, y: number, w: number, text: string, style: CellStyle = {}): number {
   return cellLines(doc, x, y, w, wrap(doc, text, w, style.fontSize ?? 8), style);
+}
+
+async function loadPdfFonts(doc: jsPDF): Promise<void> {
+  const fonts = [
+    { url: '/fonts/NotoSans-Regular.ttf', file: 'NotoSans-Regular.ttf', style: 'normal' as const },
+    { url: '/fonts/NotoSans-Bold.ttf', file: 'NotoSans-Bold.ttf', style: 'bold' as const },
+  ];
+
+  await Promise.all(fonts.map(async ({ url, file, style }) => {
+    const response = await fetch(url);
+    if (!response.ok) throw new Error(`No se pudo cargar la fuente del PDF: ${file}`);
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    let binary = '';
+    const chunkSize = 0x8000;
+    for (let index = 0; index < bytes.length; index += chunkSize) {
+      binary += String.fromCharCode(...bytes.subarray(index, index + chunkSize));
+    }
+    doc.addFileToVFS(file, btoa(binary));
+    doc.addFont(file, PDF_FONT, style);
+  }));
 }
 
 async function loadLogo(): Promise<{ dataUrl: string; ratio: number } | null> {
@@ -133,7 +154,7 @@ function drawHeader(doc: jsPDF, data: FinalEvaluationPdfData, logo: { dataUrl: s
     doc.addImage(logo.dataUrl, 'PNG', x + (logoW - drawW) / 2, M + (headerH - drawH) / 2, drawW, drawH);
   } else {
     doc.setTextColor(...BLUE);
-    doc.setFont('helvetica', 'bold');
+    doc.setFont(PDF_FONT, 'bold');
     doc.setFontSize(13);
     doc.text('PLIHSA', x + logoW / 2, M + headerH / 2 + 1.5, { align: 'center' });
   }
@@ -143,7 +164,7 @@ function drawHeader(doc: jsPDF, data: FinalEvaluationPdfData, logo: { dataUrl: s
   const title = data.employeeType === 'administrativo' ? 'Evaluación del Desempeño Administrativo' : 'Evaluación del Desempeño Operativo';
   const titleLines = wrap(doc, title, titleW, 12);
   doc.setTextColor(...DARK);
-  doc.setFont('helvetica', 'normal');
+  doc.setFont(PDF_FONT, 'normal');
   doc.setFontSize(12);
   let titleY = M + (headerH - titleLines.length * 5.2) / 2 + 4;
   titleLines.forEach((line) => {
@@ -236,7 +257,7 @@ function drawRatingScale(doc: jsPDF, y: number): number {
     'Debajo de Expectativas (1-5): Falla consistentemente en el desempeño y cumplimiento de los requerimientos y no entrega resultados de calidad.',
   ];
 
-  doc.setFont('helvetica', 'normal');
+  doc.setFont(PDF_FONT, 'normal');
   doc.setFontSize(fontSize);
   const paragraphLines = paragraphs.map((paragraph) => doc.splitTextToSize(paragraph, textW) as string[]);
   const textH = paragraphLines.reduce((total, lines) => total + lines.length * lineH + paragraphGap, 0);
@@ -250,7 +271,7 @@ function drawRatingScale(doc: jsPDF, y: number): number {
   doc.rect(M, y + titleH, CW, contentH, 'FD');
 
   doc.setTextColor(...DARK);
-  doc.setFont('helvetica', 'normal');
+  doc.setFont(PDF_FONT, 'normal');
   doc.setFontSize(fontSize);
   let textY = y + titleH + 4;
   paragraphLines.forEach((lines) => {
@@ -300,10 +321,10 @@ function drawGoalsSection(doc: jsPDF, goals: FinalEvaluationPdfData['goals'], y:
   goals.forEach((goal) => {
     const scoreText = goal.score ? `:  ${goal.score}` : '';
     const criterion = criterionLabel(goal.score);
-    doc.setFont('helvetica', 'bold');
+    doc.setFont(PDF_FONT, 'bold');
     const scoreLines = wrap(doc, `Puntaje de la meta ${goal.number}${scoreText}`, colB, 8);
     const h1 = heightOf(scoreLines.length, 8, 8);
-    doc.setFont('helvetica', 'normal');
+    doc.setFont(PDF_FONT, 'normal');
     const criterionLines = wrap(doc, criterion, colB, 7.5);
     const managerCommentLines = wrap(doc, goal.managerComments, colB, 7.5);
     const employeeCommentLines = wrap(doc, goal.employeeComments, colB, 7.5);
@@ -528,6 +549,7 @@ function drawSignaturesSection(doc: jsPDF, data: FinalEvaluationPdfData, y: numb
 
 export async function generateFinalEvaluationPdf(data: FinalEvaluationPdfData): Promise<Blob> {
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'letter' });
+  await loadPdfFonts(doc);
   const logo = await loadLogo();
   doc.setPage(1);
   let y = drawHeader(doc, data, logo);
