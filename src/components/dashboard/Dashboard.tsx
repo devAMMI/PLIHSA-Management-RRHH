@@ -7,7 +7,7 @@ import {
 import { supabase } from '../../lib/supabase';
 import { useCompany } from '../../contexts/CompanyContext';
 import { useAuth } from '../../contexts/AuthContext';
-import { DigitalClock } from '../ui/DigitalClock';
+import { calculateWorkSeniority } from '../../lib/seniority';
 import EvaluacionAdministrativa from '../evaluations/EvaluacionAdministrativa';
 
 interface PhaseStats {
@@ -360,7 +360,6 @@ export function Dashboard() {
           <h1 className="text-2xl font-bold text-slate-800">Dashboard</h1>
           <p className="text-sm text-slate-500 mt-0.5">Resumen del ciclo de evaluaciones {year}</p>
         </div>
-        <DigitalClock />
       </div>
 
       {/* KPI Cards */}
