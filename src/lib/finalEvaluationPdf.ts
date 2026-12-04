@@ -412,7 +412,10 @@ function drawCompetenciesSection(doc: jsPDF, data: FinalEvaluationPdfData): numb
     const competencyHeader = `Competencia Conductual/Habilidad No. ${competency.number}${definedName ? `: ${definedName}` : ''}`;
     const h1 = heightOf(wrap(doc, `Puntaje de competencia ${competency.number}${scoreText}`, colB, 8).length, 8, 8);
     let h2 = heightOf(wrap(doc, criterion, colB, 7.5).length, 8, 7.5);
-    const hMeta = Math.max(8, heightOf(wrap(doc, competencyHeader, colC, 8).length, 8, 8));
+    doc.setFont(PDF_FONT, 'bold');
+    const headerLines = wrap(doc, competencyHeader, colC, 8);
+    const hMeta = Math.max(8, heightOf(headerLines.length, 8, 8));
+    doc.setFont(PDF_FONT, 'normal');
     const expText = competency.description ? `Explicación de la competencia conductual/habilidad:\n${competency.description}` : 'Explicación de la competencia conductual/habilidad:';
     let hExp = Math.max(24, heightOf(wrap(doc, expText, colC, 7.5).length, 24, 7.5) + 4);
     const leftTotal = h1 + h2;
@@ -434,7 +437,7 @@ function drawCompetenciesSection(doc: jsPDF, data: FinalEvaluationPdfData): numb
     cell(doc, M + colA, rowY, colB, criterion, { fontSize: 7.5, minH: h2, explicitH: h2 });
 
     rowY = cursor;
-    cell(doc, M + colA + colB, rowY, colC, competencyHeader, { bg: BLUE, color: [255, 255, 255], bold: true, align: 'center', fontSize: 8, minH: hMeta, explicitH: hMeta });
+    cellLines(doc, M + colA + colB, rowY, colC, headerLines, { bg: BLUE, color: [255, 255, 255], bold: true, align: 'center', fontSize: 8, minH: hMeta, explicitH: hMeta });
     rowY += hMeta;
     cell(doc, M + colA + colB, rowY, colC, expText, { fontSize: 7.5, minH: hExp, explicitH: hExp });
     cursor += blockH;
