@@ -31,18 +31,20 @@
 - Header (done): logo + title, doc code/version/review date, employee data, antigüedad/jefe/fecha, rating scale box (exact user-provided wording: Excede Expectativas 10 / Cumple 8-9 / Desempeño a Mejorar 6-7 / Debajo 1-5, with full descriptions). Inner white content box, margins, auto height.
 - Goals section (done): "EVALUACION METAS INDIVIDUALES (Valor 60%)" — centered title in blue band; per-goal three-column block; Suma and Promedio rows.
 - Competencies section (done): new page, "EVALUACION COMPETENCIAS CONDUCTUALES Y HABILIDADES TECNICAS (Valor 40%)", same three-column structure, Jefe Inmediato / Colaborador comment boxes, Suma and Promedio rows (shared function reused with goals).
-- Resumen Final (done): new page after competencies, "RESUMEN FINAL DE DESEMPEÑO": two summary boxes (colaborador/Jefe) with blue label left / text space right; result rows with gray values: promedio metas × 60%, promedio competencias × 40%, promedio total, scale criterion auto-computed from final average. Blocks measured before drawing; jump page whole if not fitting.
-- Fix applied: "Criterio de la escala de cumplimiento" row now uses a shared/common height for blue label and gray value so they stay vertically aligned even when the criterion wraps to two lines (previously each cell measured separately).
-- Plan de Desarrollo section (done): added immediately after Resumen Final on the same page when space allows; three plan blocks, each with necesidad de desarrollo, cómo abordarlo, periodo de tiempo y seguimiento; same template structure/format; whole-block page jumps.
-- Page-break rule: measure title and each block; if a block doesn't fit fully, jump to next page — never split mid-block. Suma/Promedio computed via shared function.
+- Resumen Final (done): new page after competencies, "RESUMEN FINAL DE DESEMPEÑO": two summary boxes (colaborador/Jefe); result rows with gray values: promedio metas × 60%, promedio competencias × 40%, promedio total, scale criterion auto-computed. Blocks measured before drawing; jump page whole if not fitting.
+- Fix applied: "Criterio de la escala de cumplimiento" row uses a shared/common height for blue label and gray value to stay aligned on wrap.
+- Plan de Desarrollo section (done): after Resumen Final when space allows; three plan blocks (necesidad, cómo abordarlo, periodo/seguimiento); whole-block page jumps.
+- Page-break rule: measure title and each block; never split mid-block. Suma/Promedio via shared function.
 - Remaining PDF section: signatures.
 - Test employee: "Datos Prueba" (EMP-000), active, tipo "operativo", PLIHSA.
 - Evaluación Final employee filter: only active-session-company employees matching employee_type; common issue is a different active company in header.
 - Pre-existing TS errors in other screens (goal definitions, attachments) unrelated to PDF generator.
+- DB tables for Evaluación Final: `final_administrative_evaluations`, `final_evaluation_competencies`, and goal-score tables per employee type: `final_evaluation_individual_goals` (administrativo) and a mirrored operative table created to match (same structure/permissions).
+- Fix (goal scores not persisting): form previously never saved/loaded goal scores — only competencies. Now saving and loading connect to the per-type goals table (score, description, medición/resultados, jefe/colaborador comments); reopening restores scores, suma and promedio. Loading the goal definition for a new/empty evaluation no longer overwrites saved scores (race-condition fix in load order: `handleSelectEmployee` → `loadDefinitionForEmployee` must respect saved data).
 
 ## Open questions & assumptions
 
 - Roles beyond `superadmin` unknown; exact schema of the users table not inferred.
 - Other evaluation phases and non-Operativo workflows not documented.
 - Whether employees can belong to multiple companies unconfirmed.
-- Awaiting user review of the corrected criterio row alignment and the new Plan de Desarrollo section before adding signatures.
+- Awaiting user confirmation of the goal-score persistence fix (full cycle: fill, "Guardar y PDF", close, reopen) and review of the criterio row alignment + Plan de Desarrollo section before adding signatures.
