@@ -121,13 +121,19 @@ async function loadLogo(): Promise<{ dataUrl: string; ratio: number } | null> {
       reader.onerror = reject;
       reader.readAsDataURL(blob);
     });
-    const ratio = await new Promise<number>((resolve) => {
-      const image = new Image();
-      image.onload = () => resolve(image.naturalWidth / image.naturalHeight || 3);
-      image.onerror = () => resolve(3);
-      image.src = dataUrl;
+    // Re-draw through a canvas so jsPDF always receives a valid PNG, whatever
+    // format the server actually served (a mislabeled file breaks addImage).
+    const image = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const element = new Image();
+      element.onload = () => resolve(element);
+      element.onerror = reject;
+      element.src = dataUrl;
     });
-    return { dataUrl, ratio };
+    const canvas = document.createElement('canvas');
+    canvas.width = image.naturalWidth;
+    canvas.height = image.naturalHeight;
+    canvas.getContext('2d')?.drawImage(image, 0, 0);
+    return { dataUrl: canvas.toDataURL('image/png'), ratio: image.naturalWidth / image.naturalHeight || 3 };
   } catch {
     return null;
   }
