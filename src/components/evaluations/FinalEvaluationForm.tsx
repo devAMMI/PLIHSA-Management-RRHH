@@ -110,20 +110,19 @@ export function FinalEvaluationForm({ employeeType, evaluationId = null, onBack 
       setSignedDocumentUrl(existing.signed_document_url || null);
       setSignedDocumentFilename(existing.signed_document_filename || null);
 
-      if (employeeType === 'administrativo') {
-        const { data: competencyData } = await supabase
-          .from('final_evaluation_competencies')
-          .select('competency_number, competency_description, numeric_score, manager_comments, employee_comments')
-          .eq('evaluation_id', evaluationId)
-          .order('competency_number');
-        if (competencyData && competencyData.length > 0) {
-          setCompetencies([1, 2, 3, 4, 5].map((number) => {
-            const saved = competencyData.find((item: { competency_number: number }) => item.competency_number === number);
-            return saved ? { number, description: saved.competency_description || '', score: saved.numeric_score ? String(saved.numeric_score) : '' } : createCompetency(number);
-          }));
-          setCompetencyManagerComments(competencyData.find((item: { manager_comments: string | null }) => item.manager_comments)?.manager_comments || '');
-          setCompetencyEmployeeComments(competencyData.find((item: { employee_comments: string | null }) => item.employee_comments)?.employee_comments || '');
-        }
+      const competenciesTable = employeeType === 'administrativo' ? 'final_evaluation_competencies' : 'operative_final_evaluation_competencies';
+      const { data: competencyData } = await supabase
+        .from(competenciesTable)
+        .select('competency_number, competency_description, numeric_score, manager_comments, employee_comments')
+        .eq('evaluation_id', evaluationId)
+        .order('competency_number');
+      if (competencyData && competencyData.length > 0) {
+        setCompetencies([1, 2, 3, 4, 5].map((number) => {
+          const saved = competencyData.find((item: { competency_number: number }) => item.competency_number === number);
+          return saved ? { number, description: saved.competency_description || '', score: saved.numeric_score ? String(saved.numeric_score) : '' } : createCompetency(number);
+        }));
+        setCompetencyManagerComments(competencyData.find((item: { manager_comments: string | null }) => item.manager_comments)?.manager_comments || '');
+        setCompetencyEmployeeComments(competencyData.find((item: { employee_comments: string | null }) => item.employee_comments)?.employee_comments || '');
       }
 
       const goalsTable = employeeType === 'administrativo' ? 'final_evaluation_individual_goals' : 'operative_evaluation_goals';
@@ -282,20 +281,19 @@ export function FinalEvaluationForm({ employeeType, evaluationId = null, onBack 
       if (!savedEvaluationId) throw new Error('No se pudo identificar la evaluación guardada.');
       if (!evaluationId && !currentEvaluationId && result.data?.id) setCurrentEvaluationId(result.data.id);
 
-      if (employeeType === 'administrativo') {
-        const competencyRows = competencies.map((competency) => ({
-          evaluation_id: savedEvaluationId,
-          competency_number: competency.number,
-          competency_description: competency.description || null,
-          numeric_score: competency.score ? Number(competency.score) : null,
-          manager_comments: competencyManagerComments || null,
-          employee_comments: competencyEmployeeComments || null,
-        }));
-        const { error: competenciesError } = await supabase
-          .from('final_evaluation_competencies')
-          .upsert(competencyRows, { onConflict: 'evaluation_id,competency_number' });
-        if (competenciesError) throw competenciesError;
-      }
+      const competenciesTable = employeeType === 'administrativo' ? 'final_evaluation_competencies' : 'operative_final_evaluation_competencies';
+      const competencyRows = competencies.map((competency) => ({
+        evaluation_id: savedEvaluationId,
+        competency_number: competency.number,
+        competency_description: competency.description || null,
+        numeric_score: competency.score ? Number(competency.score) : null,
+        manager_comments: competencyManagerComments || null,
+        employee_comments: competencyEmployeeComments || null,
+      }));
+      const { error: competenciesError } = await supabase
+        .from(competenciesTable)
+        .upsert(competencyRows, { onConflict: 'evaluation_id,competency_number' });
+      if (competenciesError) throw competenciesError;
 
       const goalRows = goals.map((goal) => ({
         evaluation_id: savedEvaluationId,
