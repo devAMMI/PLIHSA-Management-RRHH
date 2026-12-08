@@ -19,10 +19,11 @@
 - Company selector in header, top-right, next to the user's name.
 - Delete button: admin-type roles see "Eliminar" on evaluation cards for both "Borrador" and "Finalizada" states; confirmation message indicates the current status.
 - PDF report: blue/gray palette, header with PLIHSA logo + doc code PL-RH-P-002-F02 (with version and review date); scores as "Puntaje de la meta N: X" with highlighted number; dates in day/month/year.
-- PDF pagination (current model): continuous flow — no forced page breaks between sections and no break-lock rules; rows (goals, competencies, comments, resumen) split mid-cell exactly at the bottom margin and continue on the next page, drawing cleanly cut boxes. Page margins strictly respected.
-- PDF heights: dynamic from content (compact minimums for headers/short rows); no fixed/min-heights that leave empty space at page bottoms.
-- PDF fonts: Unicode-capable; embedded DejaVu Sans (Noto Sans lacked `≥` glyph), loaded before drawing, used for measuring and wrapping.
-- Competency block headers in Evaluación Final (form and PDF) show `Competencia Conductual/Habilidad No. X: [nombre definido]`, falling back to number-only when no definition exists.
+- PDF pagination (current model): continuous flow — no forced page breaks between sections; rows (goals, competencies, comments, resumen) split mid-cell exactly at the bottom margin and continue on the next page, drawing cleanly cut boxes. Page margins strictly respected.
+- PDF heights: dynamic from content (compact minimums); no fixed/min-heights leaving empty space at page bottoms. Section titles also dynamic height, page-break if they don't fit.
+- PDF fonts: embedded DejaVu Sans (Unicode-capable, has `≥` glyph), loaded before drawing; measure text in the same style it will be drawn (e.g., bold labels measured in bold) so boxes fit.
+- Blue label + gray value rows share common height to stay aligned on wrap.
+- Competency block headers (form and PDF) show `Competencia Conductual/Habilidad No. X: [nombre definido]`, falling back to number-only when no definition exists.
 
 ## Decisions, constraints & rationale
 
@@ -32,7 +33,7 @@
 - Evaluación Final workflow (Operativo): "Nueva Definición" → scores/comments → "Guardar Borrador" → generate PDF → upload signed PDF (Pendiente de Firma) → "Finalizado". Status filters on main screen.
 - PDF generation: native text-based PDF (user-requested), selectable/searchable; PLIHSA logo as image; wired to "Guardar y PDF"; DB record is source of truth; signed PDF stored in Supabase storage as evidence.
 - PDF rebuilt section-by-section from a stripped-down header-only base, following a reference template ("la plantilla"); each new section added without altering previously built ones.
-- PDF sections done: header, goals, competencies, Resumen Final (60/40 weighted promedios), Plan de Desarrollo, signatures. Suma/Promedio via shared function; shared/common height for blue label + gray value rows so they stay aligned on wrap.
+- PDF sections done: header, goals, competencies, Resumen Final (60/40 weighted promedios), Plan de Desarrollo (2–3 development needs), signatures. All sections now use the applied fixes: bold-consistent measurement, dynamic heights, continuous-flow pagination.
 - DB tables for Evaluación Final: `final_administrative_evaluations`, `final_evaluation_competencies`, goal-score tables per employee type: `final_evaluation_individual_goals` (administrativo) and a mirrored operative table.
 - Competency definitions live in `competency_behaviors` (administrativos) and `operative_safety_standards` (operativos), linked to the employee's definition; form and PDF both load from these.
 - Persistence fixes (applied): competencies save/load per employee_type (mirrored table for operativos); goal scores save/load to per-type goals table; load-order race fixed (`handleSelectEmployee` → `loadDefinitionForEmployee` must respect saved data).
@@ -48,4 +49,4 @@
 - Other evaluation phases and non-Operativo workflows not documented.
 - Whether employees can belong to multiple companies unconfirmed.
 - Whether "Medición y resultados" field should be removed from the form/UI going forward (only DB cleaned so far).
-- Awaiting user feedback on: continuous-flow pagination (mid-cell row splits, filled pages to bottom margin), deletion of finalized evaluations, `≥` glyph rendering, and competency headers — after that, PDF sections are complete pending user validation.
+- Awaiting user validation of the continuous-flow PDF (mid-cell row splits, filled pages to bottom margin, bold-measured labels in Comments/Resumen Final/Plan de Desarrollo sections). All PDF sections are otherwise complete; user should publish with Publish → Update once satisfied.
