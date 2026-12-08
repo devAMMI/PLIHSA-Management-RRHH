@@ -101,7 +101,8 @@ export function FinalEvaluationsList({ employeeType, statusFilter, onBack, onNew
   }, [statusFilter, systemUser, table]);
 
   const handleDelete = async (evaluation: FinalEvaluation) => {
-    if (!confirm(`¿Está seguro de eliminar el borrador de ${evaluation.employee_name}? Esta acción no se puede deshacer.`)) return;
+    const statusLabel = evaluation.workflow_status === 'completed' ? 'Finalizada' : 'Borrador';
+    if (!confirm(`¿Está seguro de eliminar la evaluación ${statusLabel.toLowerCase()} de ${evaluation.employee_name}? Esta acción no se puede deshacer.`)) return;
     try {
       const { error } = await supabase.from(table).delete().eq('id', evaluation.id);
       if (error) throw error;
@@ -112,12 +113,12 @@ export function FinalEvaluationsList({ employeeType, statusFilter, onBack, onNew
         evaluatorSystemUserId: systemUser?.id,
         evaluatedEmployeeId: evaluation.employee_id,
         targetName: evaluation.employee_name,
-        details: `Evaluación final (${typeLabel}) eliminada en estado Borrador`,
+        details: `Evaluación final (${typeLabel}) eliminada en estado ${statusLabel}`,
       });
       loadEvaluations();
     } catch (error) {
       console.error('Error deleting draft:', error);
-      alert('Error al eliminar el borrador');
+      alert('Error al eliminar la evaluación');
     }
   };
 
@@ -146,7 +147,7 @@ export function FinalEvaluationsList({ employeeType, statusFilter, onBack, onNew
           </div>
           <div className="p-6">
             <div className="relative mb-6"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar por nombre, código, posición o departamento..." className={`w-full rounded-lg border border-slate-200 bg-white py-2 pl-9 pr-4 text-sm outline-none focus:border-slate-300 focus:ring-2 ${accentClasses.focus}`} /></div>
-            {loading ? <div className="py-12 text-center text-slate-600">Cargando evaluaciones...</div> : filteredEvaluations.length === 0 ? <div className="rounded-lg bg-slate-50 py-12 text-center"><FileText className="mx-auto mb-4 h-16 w-16 text-slate-400" /><p className="text-lg font-medium text-slate-600">{search ? 'No se encontraron resultados' : 'No hay evaluaciones registradas'}</p><p className="mt-2 text-slate-500">Las evaluaciones aparecerán aquí una vez sean guardadas.</p></div> : <div className="space-y-4">{filteredEvaluations.map((evaluation) => <EvaluationCard key={evaluation.id} evaluation={evaluation} number={numbers[evaluation.id]} accentClasses={accentClasses} onEdit={onEdit} canDelete={canDelete && evaluation.workflow_status === 'draft'} onDelete={handleDelete} />)}</div>}
+            {loading ? <div className="py-12 text-center text-slate-600">Cargando evaluaciones...</div> : filteredEvaluations.length === 0 ? <div className="rounded-lg bg-slate-50 py-12 text-center"><FileText className="mx-auto mb-4 h-16 w-16 text-slate-400" /><p className="text-lg font-medium text-slate-600">{search ? 'No se encontraron resultados' : 'No hay evaluaciones registradas'}</p><p className="mt-2 text-slate-500">Las evaluaciones aparecerán aquí una vez sean guardadas.</p></div> : <div className="space-y-4">{filteredEvaluations.map((evaluation) => <EvaluationCard key={evaluation.id} evaluation={evaluation} number={numbers[evaluation.id]} accentClasses={accentClasses} onEdit={onEdit} canDelete={canDelete && (evaluation.workflow_status === 'draft' || evaluation.workflow_status === 'completed')} onDelete={handleDelete} />)}</div>}
           </div>
         </div>
       </div>
