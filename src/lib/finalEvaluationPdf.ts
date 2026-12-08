@@ -304,17 +304,88 @@ function criterionLabel(score: string): string {
   return 'Debajo de Expectativas';
 }
 
-function ensureSpace(doc: jsPDF, y: number, needed: number): number {
-  if (y + needed > PAGE_H - M) {
-    doc.addPage();
-    doc.setPage(doc.getNumberOfPages());
-    return M;
+interface FlowSubCell {
+  lines: string[];
+  h: number;
+  style: CellStyle;
+}
+
+interface FlowColumn {
+  x: number;
+  w: number;
+  subs: FlowSubCell[];
+}
+
+function drawSubSegment(doc: jsPDF, x: number, y: number, w: number, sub: FlowSubCell, subTop: number, clipTop: number, clipBot: number): void {
+  const fontSize = sub.style.fontSize ?? 8;
+  const lineH = LINE * fontSize / 8;
+  if (sub.style.bg) {
+    doc.setFillColor(...sub.style.bg);
+    doc.rect(x, y, w, clipBot - clipTop, 'F');
   }
-  return y;
+  doc.setDrawColor(...BORDER);
+  doc.setLineWidth(0.25);
+  doc.rect(x, y, w, clipBot - clipTop, 'S');
+  doc.setTextColor(...(sub.style.color ?? DARK));
+  doc.setFont(PDF_FONT, sub.style.bold ? 'bold' : 'normal');
+  doc.setFontSize(fontSize);
+  const textTop = subTop + (sub.h - sub.lines.length * lineH) / 2;
+  sub.lines.forEach((line, index) => {
+    const center = textTop + (index + 0.5) * lineH;
+    if (center >= clipTop && center < clipBot) {
+      const baseline = y + (center - clipTop) + fontSize * 0.32 - lineH / 2;
+      if (sub.style.align === 'center') doc.text(line, x + w / 2, baseline, { align: 'center' });
+      else doc.text(line, x + PAD, baseline);
+    }
+  });
+}
+
+// Continuous flow: splits the block at the bottom margin so every page fills
+// up completely before the content continues on the next one.
+function flowBlock(doc: jsPDF, y: number, columns: FlowColumn[], blockH: number): number {
+  const bottom = PAGE_H - M;
+  let segY = y;
+  let offset = 0;
+  let remaining = blockH;
+  while (remaining > 0) {
+    const avail = bottom - segY;
+    if (avail < 4) {
+      doc.addPage();
+      doc.setPage(doc.getNumberOfPages());
+      segY = M;
+      continue;
+    }
+    const segH = Math.min(avail, remaining);
+    columns.forEach((col) => {
+      let subTop = 0;
+      col.subs.forEach((sub) => {
+        const top = Math.max(subTop, offset);
+        const bot = Math.min(subTop + sub.h, offset + segH);
+        if (bot > top + 0.01) drawSubSegment(doc, col.x, segY + top - offset, col.w, sub, subTop, top, bot);
+        subTop += sub.h;
+      });
+    });
+    remaining -= segH;
+    if (remaining > 0) {
+      offset += segH;
+      doc.addPage();
+      doc.setPage(doc.getNumberOfPages());
+      segY = M;
+    } else {
+      segY += segH;
+    }
+  }
+  return segY;
 }
 
 function sectionTitle(doc: jsPDF, y: number, text: string): number {
-  return cell(doc, M, y, CW, text, { bg: BLUE, color: [255, 255, 255], bold: true, fontSize: 8.5, align: 'center', minH: 7, explicitH: 7 });
+  let cursor = y;
+  if (cursor + 8 > PAGE_H - M) {
+    doc.addPage();
+    doc.setPage(doc.getNumberOfPages());
+    cursor = M;
+  }
+  return cursor + cell(doc, M, cursor, CW, text, { bg: BLUE, color: [255, 255, 255], bold: true, fontSize: 8.5, align: 'center', minH: 7, explicitH: 7 });
 }
 
 function drawGoalsSection(doc: jsPDF, goals: FinalEvaluationPdfData['goals'], y: number): number {
@@ -322,8 +393,8 @@ function drawGoalsSection(doc: jsPDF, goals: FinalEvaluationPdfData['goals'], y:
   const colB = 60;
   const colC = CW - colA - colB;
   const labelsA = ['Calificación Escala Numérica', 'Calificación según el criterio de la escala', 'Comentarios Jefe Inmediato', 'Comentarios del Colaborador'];
-  let cursor = ensureSpace(doc, y, 67);
-  cursor += sectionTitle(doc, cursor, 'EVALUACION METAS INDIVIDUALES (Valor 60%)');
+  let cursor = y;
+  cursor = sectionTitle(doc, cursor, 'EVALUACION METAS INDIVIDUALES (Valor 60%)');
 
   goals.forEach((goal) => {
     const scoreText = goal.score ? `:  ${goal.score}` : '';
@@ -350,30 +421,35 @@ function drawGoalsSection(doc: jsPDF, goals: FinalEvaluationPdfData['goals'], y:
     if (rightTotal > leftTotal) h4 += rightTotal - leftTotal;
     if (leftTotal > rightTotal) hDesc += leftTotal - rightTotal;
     const blockH = Math.max(h1 + h2 + h3 + h4, hMeta + hRes + hDesc);
-    cursor = ensureSpace(doc, cursor, blockH);
-
-    let rowY = cursor;
-    [h1, h2, h3, h4].forEach((height, index) => {
-      cell(doc, M, rowY, colA, labelsA[index], { bg: BLUE, color: [255, 255, 255], bold: true, fontSize: 7.5, minH: height, explicitH: height });
-      rowY += height;
-    });
-
-    rowY = cursor;
-    cellLines(doc, M + colA, rowY, colB, scoreLines, { bold: true, fontSize: 8, minH: h1, explicitH: h1 });
-    rowY += h1;
-    cellLines(doc, M + colA, rowY, colB, criterionLines, { fontSize: 7.5, minH: h2, explicitH: h2 });
-    rowY += h2;
-    cellLines(doc, M + colA, rowY, colB, managerCommentLines, { fontSize: 7.5, minH: h3, explicitH: h3 });
-    rowY += h3;
-    cellLines(doc, M + colA, rowY, colB, employeeCommentLines, { fontSize: 7.5, minH: h4, explicitH: h4 });
-
-    rowY = cursor;
-    cell(doc, M + colA + colB, rowY, colC, `Meta No. ${goal.number}`, { bg: BLUE, color: [255, 255, 255], bold: true, align: 'center', fontSize: 8, minH: hMeta, explicitH: hMeta });
-    rowY += hMeta;
-    cellLines(doc, M + colA + colB, rowY, colC, resultLines, { fontSize: 7.5, minH: hRes, explicitH: hRes });
-    rowY += hRes;
-    cellLines(doc, M + colA + colB, rowY, colC, descriptionLines, { fontSize: 7.5, minH: hDesc, explicitH: hDesc });
-    cursor += blockH;
+    cursor = flowBlock(doc, cursor, [
+      {
+        x: M,
+        w: colA,
+        subs: labelsA.map((label, index) => {
+          const [h, lines] = [[h1, wrap(doc, label, colA, 7.5)], [h2, wrap(doc, label, colA, 7.5)], [h3, wrap(doc, label, colA, 7.5)], [h4, wrap(doc, label, colA, 7.5)]][index] as [number, string[]];
+          return { lines, h, style: { bg: BLUE, color: [255, 255, 255] as [number, number, number], bold: true, fontSize: 7.5 } };
+        }),
+      },
+      {
+        x: M + colA,
+        w: colB,
+        subs: [
+          { lines: scoreLines, h: h1, style: { bold: true, fontSize: 8 } },
+          { lines: criterionLines, h: h2, style: { fontSize: 7.5 } },
+          { lines: managerCommentLines, h: h3, style: { fontSize: 7.5 } },
+          { lines: employeeCommentLines, h: h4, style: { fontSize: 7.5 } },
+        ],
+      },
+      {
+        x: M + colA + colB,
+        w: colC,
+        subs: [
+          { lines: wrap(doc, `Meta No. ${goal.number}`, colC, 8), h: hMeta, style: { bg: BLUE, color: [255, 255, 255] as [number, number, number], bold: true, align: 'center' as const, fontSize: 8 } },
+          { lines: resultLines, h: hRes, style: { fontSize: 7.5 } },
+          { lines: descriptionLines, h: hDesc, style: { fontSize: 7.5 } },
+        ],
+      },
+    ], blockH);
   });
 
   const scored = goals.filter((goal) => goal.score !== '');
@@ -389,21 +465,20 @@ function totalsRow(doc: jsPDF, cursor: number, label: string, value: string): nu
   const labelLines = wrap(doc, label, CW - valueW, 7.5);
   const valueLines = wrap(doc, value, valueW, 8);
   const h = Math.max(8, heightOf(labelLines.length, 8, 7.5), heightOf(valueLines.length, 8, 8));
-  cellLines(doc, M, cursor, CW - valueW, labelLines, { bg: BLUE, color: [255, 255, 255], bold: true, fontSize: 7.5, minH: h, explicitH: h });
-  cellLines(doc, M + CW - valueW, cursor, valueW, valueLines, { bg: GRAY, fontSize: 8, align: 'center', minH: h, explicitH: h });
-  return cursor + h;
+  return flowBlock(doc, cursor, [
+    { x: M, w: CW - valueW, subs: [{ lines: labelLines, h, style: { bg: BLUE, color: [255, 255, 255] as [number, number, number], bold: true, fontSize: 7.5 } }] },
+    { x: M + CW - valueW, w: valueW, subs: [{ lines: valueLines, h, style: { bg: GRAY, fontSize: 8, align: 'center' as const } }] },
+  ], h);
 }
 
-function drawCompetenciesSection(doc: jsPDF, data: FinalEvaluationPdfData): number {
+function drawCompetenciesSection(doc: jsPDF, data: FinalEvaluationPdfData, y: number): number {
   const colA = 44;
   const colB = 60;
   const colC = CW - colA - colB;
   const labelsA = ['Calificación Escala Numérica', 'Calificación según el criterio de la escala'];
 
-  doc.addPage();
-  doc.setPage(doc.getNumberOfPages());
-  let cursor = M;
-  cursor += sectionTitle(doc, cursor, 'EVALUACION COMPETENCIAS CONDUCTUALES Y HABILIDADES TECNICAS (Valor 40%)');
+  let cursor = y;
+  cursor = sectionTitle(doc, cursor, 'EVALUACION COMPETENCIAS CONDUCTUALES Y HABILIDADES TECNICAS (Valor 40%)');
 
   data.competencies.forEach((competency) => {
     const scoreText = competency.score ? `:  ${competency.score}` : '';
@@ -423,27 +498,34 @@ function drawCompetenciesSection(doc: jsPDF, data: FinalEvaluationPdfData): numb
     if (rightTotal > leftTotal) h2 += rightTotal - leftTotal;
     if (leftTotal > rightTotal) hExp += leftTotal - rightTotal;
     const blockH = Math.max(h1 + h2, hMeta + hExp);
-    cursor = ensureSpace(doc, cursor, blockH);
-
-    let rowY = cursor;
-    [h1, h2].forEach((height, index) => {
-      cell(doc, M, rowY, colA, labelsA[index], { bg: BLUE, color: [255, 255, 255], bold: true, fontSize: 7.5, minH: height, explicitH: height });
-      rowY += height;
-    });
-
-    rowY = cursor;
-    cell(doc, M + colA, rowY, colB, `Puntaje de competencia ${competency.number}${scoreText}`, { bold: true, fontSize: 8, minH: h1, explicitH: h1 });
-    rowY += h1;
-    cell(doc, M + colA, rowY, colB, criterion, { fontSize: 7.5, minH: h2, explicitH: h2 });
-
-    rowY = cursor;
-    cellLines(doc, M + colA + colB, rowY, colC, headerLines, { bg: BLUE, color: [255, 255, 255], bold: true, align: 'center', fontSize: 8, minH: hMeta, explicitH: hMeta });
-    rowY += hMeta;
-    cell(doc, M + colA + colB, rowY, colC, expText, { fontSize: 7.5, minH: hExp, explicitH: hExp });
-    cursor += blockH;
+    cursor = flowBlock(doc, cursor, [
+      {
+        x: M,
+        w: colA,
+        subs: labelsA.map((label, index) => {
+          const [h, lines] = [[h1, wrap(doc, label, colA, 7.5)], [h2, wrap(doc, label, colA, 7.5)]][index] as [number, string[]];
+          return { lines, h, style: { bg: BLUE, color: [255, 255, 255] as [number, number, number], bold: true, fontSize: 7.5 } };
+        }),
+      },
+      {
+        x: M + colA,
+        w: colB,
+        subs: [
+          { lines: wrap(doc, `Puntaje de competencia ${competency.number}${scoreText}`, colB, 8), h: h1, style: { bold: true, fontSize: 8 } },
+          { lines: wrap(doc, criterion, colB, 7.5), h: h2, style: { fontSize: 7.5 } },
+        ],
+      },
+      {
+        x: M + colA + colB,
+        w: colC,
+        subs: [
+          { lines: headerLines, h: hMeta, style: { bg: BLUE, color: [255, 255, 255] as [number, number, number], bold: true, align: 'center' as const, fontSize: 8 } },
+          { lines: wrap(doc, expText, colC, 7.5), h: hExp, style: { fontSize: 7.5 } },
+        ],
+      },
+    ], blockH);
   });
 
-  cursor = ensureSpace(doc, cursor, 60);
   cursor += sectionTitle(doc, cursor, 'Comentarios de la sección de Evaluación de Competencias Conductuales y Habilidades Técnicas');
   const commentRows: [string, string][] = [
     ['Comentarios Jefe Inmediato', data.competencyManagerComments],
@@ -451,10 +533,10 @@ function drawCompetenciesSection(doc: jsPDF, data: FinalEvaluationPdfData): numb
   ];
   commentRows.forEach(([label, value]) => {
     const h = Math.max(14, heightOf(wrap(doc, label, colA, 7.5).length, 14, 7.5), heightOf(wrap(doc, value, CW - colA, 7.5).length, 14, 7.5));
-    cursor = ensureSpace(doc, cursor, h);
-    cell(doc, M, cursor, colA, label, { bg: BLUE, color: [255, 255, 255], bold: true, fontSize: 7.5, minH: h, explicitH: h });
-    cell(doc, M + colA, cursor, CW - colA, value, { fontSize: 7.5, minH: h, explicitH: h });
-    cursor += h;
+    cursor = flowBlock(doc, cursor, [
+      { x: M, w: colA, subs: [{ lines: wrap(doc, label, colA, 7.5), h, style: { bg: BLUE, color: [255, 255, 255] as [number, number, number], bold: true, fontSize: 7.5 } }] },
+      { x: M + colA, w: CW - colA, subs: [{ lines: wrap(doc, value, CW - colA, 7.5), h, style: { fontSize: 7.5 } }] },
+    ], h);
   });
 
   const scored = data.competencies.filter((competency) => competency.score !== '');
@@ -465,10 +547,8 @@ function drawCompetenciesSection(doc: jsPDF, data: FinalEvaluationPdfData): numb
   return cursor;
 }
 
-function drawSummarySection(doc: jsPDF, data: FinalEvaluationPdfData): number {
-  doc.addPage();
-  doc.setPage(doc.getNumberOfPages());
-  let cursor = M;
+function drawSummarySection(doc: jsPDF, data: FinalEvaluationPdfData, y: number): number {
+  let cursor = y;
   cursor += sectionTitle(doc, cursor, 'RESUMEN FINAL DE DESEMPEÑO');
 
   const summaryRows: [string, string][] = [
@@ -477,10 +557,10 @@ function drawSummarySection(doc: jsPDF, data: FinalEvaluationPdfData): number {
   ];
   summaryRows.forEach(([label, value]) => {
     const h = Math.max(20, heightOf(wrap(doc, label, 58, 7.5).length, 20, 7.5), heightOf(wrap(doc, value, CW - 58, 7.5).length, 20, 7.5));
-    cursor = ensureSpace(doc, cursor, h);
-    cell(doc, M, cursor, 58, label, { bg: BLUE, color: [255, 255, 255], bold: true, fontSize: 7.5, minH: h, explicitH: h });
-    cell(doc, M + 58, cursor, CW - 58, value, { fontSize: 7.5, minH: h, explicitH: h });
-    cursor += h;
+    cursor = flowBlock(doc, cursor, [
+      { x: M, w: 58, subs: [{ lines: wrap(doc, label, 58, 7.5), h, style: { bg: BLUE, color: [255, 255, 255] as [number, number, number], bold: true, fontSize: 7.5 } }] },
+      { x: M + 58, w: CW - 58, subs: [{ lines: wrap(doc, value, CW - 58, 7.5), h, style: { fontSize: 7.5 } }] },
+    ], h);
   });
 
   const scoredGoals = data.goals.filter((goal) => goal.score !== '');
@@ -501,9 +581,8 @@ function drawSummarySection(doc: jsPDF, data: FinalEvaluationPdfData): number {
 function drawDevelopmentPlanSection(doc: jsPDF, data: FinalEvaluationPdfData, y: number): number {
   const labelW = 58;
   const valueW = CW - labelW;
-  let cursor = ensureSpace(doc, y, 25);
+  let cursor = y;
   cursor += sectionTitle(doc, cursor, 'PLAN DE DESARROLLO (Enfóquese en 2 o 3 necesidades de desarrollo)');
-
   data.developmentPlans.forEach((plan) => {
     const rows: { label: string; value: string; minH: number; blue: boolean }[] = [
       { label: `${plan.number}. ¿Cuál es la necesidad de Desarrollo? (Habilidad/Conocimiento/Conducta)`, value: plan.need, minH: 18, blue: true },
@@ -513,15 +592,18 @@ function drawDevelopmentPlanSection(doc: jsPDF, data: FinalEvaluationPdfData, y:
     ];
     const heights = rows.map((row) => Math.max(row.minH, heightOf(wrap(doc, row.label, labelW, 7.5).length, row.minH, 7.5), heightOf(wrap(doc, row.value, valueW, 7.5).length, row.minH, 7.5)));
     const blockH = heights.reduce((total, height) => total + height, 0);
-    cursor = ensureSpace(doc, cursor, blockH);
-    let rowY = cursor;
-    rows.forEach((row, index) => {
-      const height = heights[index];
-      cell(doc, M, rowY, labelW, row.label, { bg: row.blue ? BLUE : GRAY, color: row.blue ? [255, 255, 255] : DARK, bold: row.blue, fontSize: 7.5, minH: height, explicitH: height });
-      cell(doc, M + labelW, rowY, valueW, row.value, { fontSize: 7.5, minH: height, explicitH: height });
-      rowY += height;
-    });
-    cursor += blockH;
+    cursor = flowBlock(doc, cursor, [
+      {
+        x: M,
+        w: labelW,
+        subs: rows.map((row, index) => ({ lines: wrap(doc, row.label, labelW, 7.5), h: heights[index], style: { bg: row.blue ? BLUE : GRAY, color: row.blue ? [255, 255, 255] as [number, number, number] : DARK, bold: row.blue, fontSize: 7.5 } })),
+      },
+      {
+        x: M + labelW,
+        w: valueW,
+        subs: rows.map((row, index) => ({ lines: wrap(doc, row.value, valueW, 7.5), h: heights[index], style: { fontSize: 7.5 } })),
+      },
+    ], blockH);
   });
 
   return cursor;
@@ -532,8 +614,7 @@ function drawSignaturesSection(doc: jsPDF, data: FinalEvaluationPdfData, y: numb
   const signatureW = 78;
   const dateLabelW = 25;
   const dateW = CW - labelW - signatureW - dateLabelW;
-  let cursor = ensureSpace(doc, y, 55);
-  cursor += sectionTitle(doc, cursor, 'FIRMAS');
+  let cursor = sectionTitle(doc, y, 'FIRMAS');
 
   const rows: [string, string, string][] = [
     ['Firma del Jefe Inmediato', data.signatures.manager, data.signatures.managerDate],
@@ -548,12 +629,12 @@ function drawSignaturesSection(doc: jsPDF, data: FinalEvaluationPdfData, y: numb
       heightOf(wrap(doc, 'Fecha', dateLabelW, 7.5).length, 14, 7.5),
       heightOf(wrap(doc, fmtDate(date), dateW, 7.5).length, 14, 7.5),
     );
-    cursor = ensureSpace(doc, cursor, h);
-    cell(doc, M, cursor, labelW, label, { bg: BLUE, color: [255, 255, 255], fontSize: 7.5, minH: h, explicitH: h });
-    cell(doc, M + labelW, cursor, signatureW, signature, { fontSize: 7.5, minH: h, explicitH: h });
-    cell(doc, M + labelW + signatureW, cursor, dateLabelW, 'Fecha', { bg: BLUE, color: [255, 255, 255], align: 'center', fontSize: 7.5, minH: h, explicitH: h });
-    cell(doc, M + labelW + signatureW + dateLabelW, cursor, dateW, fmtDate(date), { fontSize: 7.5, align: 'center', minH: h, explicitH: h });
-    cursor += h;
+    cursor = flowBlock(doc, cursor, [
+      { x: M, w: labelW, subs: [{ lines: wrap(doc, label, labelW, 7.5), h, style: { bg: BLUE, color: [255, 255, 255] as [number, number, number], fontSize: 7.5 } }] },
+      { x: M + labelW, w: signatureW, subs: [{ lines: wrap(doc, signature, signatureW, 7.5), h, style: { fontSize: 7.5 } }] },
+      { x: M + labelW + signatureW, w: dateLabelW, subs: [{ lines: wrap(doc, 'Fecha', dateLabelW, 7.5), h, style: { bg: BLUE, color: [255, 255, 255] as [number, number, number], align: 'center' as const, fontSize: 7.5 } }] },
+      { x: M + labelW + signatureW + dateLabelW, w: dateW, subs: [{ lines: wrap(doc, fmtDate(date), dateW, 7.5), h, style: { align: 'center' as const, fontSize: 7.5 } }] },
+    ], h);
   });
 
   return cursor;
@@ -568,8 +649,8 @@ export async function generateFinalEvaluationPdf(data: FinalEvaluationPdfData): 
   y = drawInfoSection(doc, data, y);
   y = drawRatingScale(doc, y);
   y = drawGoalsSection(doc, data.goals, y);
-  drawCompetenciesSection(doc, data);
-  const summaryY = drawSummarySection(doc, data);
+  const compY = drawCompetenciesSection(doc, data, y);
+  const summaryY = drawSummarySection(doc, data, compY);
   const developmentY = drawDevelopmentPlanSection(doc, data, summaryY);
   drawSignaturesSection(doc, data, developmentY);
   return doc.output('blob');
