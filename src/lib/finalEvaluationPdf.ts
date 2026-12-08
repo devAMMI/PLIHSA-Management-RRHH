@@ -489,7 +489,7 @@ function drawCompetenciesSection(doc: jsPDF, data: FinalEvaluationPdfData, y: nu
   const labelsA = ['Calificación Escala Numérica', 'Calificación según el criterio de la escala'];
 
   let cursor = y;
-  cursor = sectionTitle(doc, cursor, 'EVALUACION COMPETENCIAS CONDUCTUALES Y HABILIDADES TECNICAS (Valor 40%)');
+  cursor = sectionTitle(doc, cursor, 'EVALUACION COMPETENCIAS CONDUCTUALES Y\nHABILIDADES TECNICAS (Valor 40%)');
 
   data.competencies.forEach((competency) => {
     const scoreText = competency.score ? `:  ${competency.score}` : '';
@@ -560,7 +560,7 @@ function drawCompetenciesSection(doc: jsPDF, data: FinalEvaluationPdfData, y: nu
 
 function drawSummarySection(doc: jsPDF, data: FinalEvaluationPdfData, y: number): number {
   let cursor = y;
-  cursor = sectionTitle(doc, cursor, 'RESUMEN FINAL DE DESEMPEÑO');
+  cursor = sectionTitle(doc, cursor, 'RESUMEN FINAL DE\nDESEMPEÑO');
 
   const summaryRows: [string, string][] = [
     ['Resumen del desempeño por parte del colaborador', data.employeeSummary],
@@ -593,7 +593,7 @@ function drawDevelopmentPlanSection(doc: jsPDF, data: FinalEvaluationPdfData, y:
   const labelW = 58;
   const valueW = CW - labelW;
   let cursor = y;
-  cursor = sectionTitle(doc, cursor, 'PLAN DE DESARROLLO (Enfóquese en 2 o 3 necesidades de desarrollo)');
+  cursor = sectionTitle(doc, cursor, 'PLAN DE DESARROLLO\n(Enfóquese en 2 o 3 necesidades de desarrollo)');
   data.developmentPlans.forEach((plan) => {
     const rows: { label: string; value: string; minH: number; blue: boolean }[] = [
       { label: `${plan.number}. ¿Cuál es la necesidad de Desarrollo? (Habilidad/Conocimiento/Conducta)`, value: plan.need, minH: 18, blue: true },
