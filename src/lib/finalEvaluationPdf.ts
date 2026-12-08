@@ -50,6 +50,15 @@ function wrap(doc: jsPDF, text: string, width: number, fontSize: number): string
   });
 }
 
+// Bold text is wider than normal; measure with the same style it will be drawn
+// with so boxes fit their content.
+function wrapBold(doc: jsPDF, text: string, width: number, fontSize: number): string[] {
+  doc.setFont(PDF_FONT, 'bold');
+  const lines = wrap(doc, text, width, fontSize);
+  doc.setFont(PDF_FONT, 'normal');
+  return lines;
+}
+
 function heightOf(lines: number, minH: number, fontSize: number): number {
   return Math.max(minH, lines * (LINE * fontSize / 8) + PAD * 2);
 }
@@ -385,7 +394,9 @@ function sectionTitle(doc: jsPDF, y: number, text: string): number {
     doc.setPage(doc.getNumberOfPages());
     cursor = M;
   }
-  return cursor + cell(doc, M, cursor, CW, text, { bg: BLUE, color: [255, 255, 255], bold: true, fontSize: 8.5, align: 'center', minH: 7, explicitH: 7 });
+  const lines = wrapBold(doc, text, CW, 8.5);
+  const h = Math.max(7, heightOf(lines.length, 7, 8.5));
+  return cursor + cellLines(doc, M, cursor, CW, lines, { bg: BLUE, color: [255, 255, 255], bold: true, fontSize: 8.5, align: 'center', minH: 7, explicitH: h });
 }
 
 function drawGoalsSection(doc: jsPDF, goals: FinalEvaluationPdfData['goals'], y: number): number {
@@ -462,7 +473,7 @@ function drawGoalsSection(doc: jsPDF, goals: FinalEvaluationPdfData['goals'], y:
 
 function totalsRow(doc: jsPDF, cursor: number, label: string, value: string): number {
   const valueW = 30;
-  const labelLines = wrap(doc, label, CW - valueW, 7.5);
+  const labelLines = wrapBold(doc, label, CW - valueW, 7.5);
   const valueLines = wrap(doc, value, valueW, 8);
   const h = Math.max(8, heightOf(labelLines.length, 8, 7.5), heightOf(valueLines.length, 8, 8));
   return flowBlock(doc, cursor, [
@@ -532,9 +543,9 @@ function drawCompetenciesSection(doc: jsPDF, data: FinalEvaluationPdfData, y: nu
     ['Comentarios del Colaborador', data.competencyEmployeeComments],
   ];
   commentRows.forEach(([label, value]) => {
-    const h = Math.max(14, heightOf(wrap(doc, label, colA, 7.5).length, 14, 7.5), heightOf(wrap(doc, value, CW - colA, 7.5).length, 14, 7.5));
+    const h = Math.max(14, heightOf(wrapBold(doc, label, colA, 7.5).length, 14, 7.5), heightOf(wrap(doc, value, CW - colA, 7.5).length, 14, 7.5));
     cursor = flowBlock(doc, cursor, [
-      { x: M, w: colA, subs: [{ lines: wrap(doc, label, colA, 7.5), h, style: { bg: BLUE, color: [255, 255, 255] as [number, number, number], bold: true, fontSize: 7.5 } }] },
+      { x: M, w: colA, subs: [{ lines: wrapBold(doc, label, colA, 7.5), h, style: { bg: BLUE, color: [255, 255, 255] as [number, number, number], bold: true, fontSize: 7.5 } }] },
       { x: M + colA, w: CW - colA, subs: [{ lines: wrap(doc, value, CW - colA, 7.5), h, style: { fontSize: 7.5 } }] },
     ], h);
   });
@@ -556,9 +567,9 @@ function drawSummarySection(doc: jsPDF, data: FinalEvaluationPdfData, y: number)
     ['Resumen del desempeño por parte del Jefe', data.managerSummary],
   ];
   summaryRows.forEach(([label, value]) => {
-    const h = Math.max(20, heightOf(wrap(doc, label, 58, 7.5).length, 20, 7.5), heightOf(wrap(doc, value, CW - 58, 7.5).length, 20, 7.5));
+    const h = Math.max(20, heightOf(wrapBold(doc, label, 58, 7.5).length, 20, 7.5), heightOf(wrap(doc, value, CW - 58, 7.5).length, 20, 7.5));
     cursor = flowBlock(doc, cursor, [
-      { x: M, w: 58, subs: [{ lines: wrap(doc, label, 58, 7.5), h, style: { bg: BLUE, color: [255, 255, 255] as [number, number, number], bold: true, fontSize: 7.5 } }] },
+      { x: M, w: 58, subs: [{ lines: wrapBold(doc, label, 58, 7.5), h, style: { bg: BLUE, color: [255, 255, 255] as [number, number, number], bold: true, fontSize: 7.5 } }] },
       { x: M + 58, w: CW - 58, subs: [{ lines: wrap(doc, value, CW - 58, 7.5), h, style: { fontSize: 7.5 } }] },
     ], h);
   });
@@ -590,13 +601,13 @@ function drawDevelopmentPlanSection(doc: jsPDF, data: FinalEvaluationPdfData, y:
       { label: 'Periodo de Tiempo', value: plan.period, minH: 10, blue: false },
       { label: '¿Cómo va a dar seguimiento a sus avances?', value: plan.followup, minH: 12, blue: false },
     ];
-    const heights = rows.map((row) => Math.max(row.minH, heightOf(wrap(doc, row.label, labelW, 7.5).length, row.minH, 7.5), heightOf(wrap(doc, row.value, valueW, 7.5).length, row.minH, 7.5)));
+    const heights = rows.map((row) => Math.max(row.minH, heightOf((row.blue ? wrapBold(doc, row.label, labelW, 7.5) : wrap(doc, row.label, labelW, 7.5)).length, row.minH, 7.5), heightOf(wrap(doc, row.value, valueW, 7.5).length, row.minH, 7.5)));
     const blockH = heights.reduce((total, height) => total + height, 0);
     cursor = flowBlock(doc, cursor, [
       {
         x: M,
         w: labelW,
-        subs: rows.map((row, index) => ({ lines: wrap(doc, row.label, labelW, 7.5), h: heights[index], style: { bg: row.blue ? BLUE : GRAY, color: row.blue ? [255, 255, 255] as [number, number, number] : DARK, bold: row.blue, fontSize: 7.5 } })),
+        subs: rows.map((row, index) => ({ lines: row.blue ? wrapBold(doc, row.label, labelW, 7.5) : wrap(doc, row.label, labelW, 7.5), h: heights[index], style: { bg: row.blue ? BLUE : GRAY, color: row.blue ? [255, 255, 255] as [number, number, number] : DARK, bold: row.blue, fontSize: 7.5 } })),
       },
       {
         x: M + labelW,
