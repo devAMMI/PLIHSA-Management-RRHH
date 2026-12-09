@@ -305,13 +305,32 @@ export function FinalEvaluationForm({ employeeType, evaluationId = null, onBack 
       const values = employeeType === 'administrativo'
         ? { evaluation_period_id: period?.id || null, employee_id: selectedEmployee.id, employee_position: position, department, sub_department: subDepartment, hire_date: hireDate || null, evaluation_date: evaluationDate || null, manager_name: manager, employee_summary: employeeSummary || null, manager_summary: managerSummary || null, ...developmentPlanValues(developmentPlans), ...signatureValues(signatures), status: workflow === 'completed' ? 'completed' : 'draft', workflow_status: workflow }
         : { evaluation_period_id: period?.id, employee_id: selectedEmployee.id, employee_position: position, department, sub_department: subDepartment, hire_date: hireDate || null, review_date: evaluationDate || null, employee_summary: employeeSummary || null, manager_summary: managerSummary || null, ...developmentPlanValues(developmentPlans), ...signatureValues(signatures), status: workflow === 'completed' ? 'completed' : 'draft', workflow_status: workflow };
-      const result = evaluationId
-        ? await supabase.from(table).update(values).eq('id', evaluationId)
-        : await supabase.from(table).insert(values).select('id').maybeSingle();
-      if (result.error) throw result.error;
-      const savedEvaluationId = evaluationId || currentEvaluationId || result.data?.id;
+      let savedEvaluationId = evaluationId || currentEvaluationId;
+      if (savedEvaluationId) {
+        const { error: updateError } = await supabase.from(table).update(values).eq('id', savedEvaluationId);
+        if (updateError) throw updateError;
+      } else {
+        if (employeeType === 'operativo' && period?.id) {
+          const { data: existingRow, error: lookupError } = await supabase
+            .from('operative_evaluations')
+            .select('id')
+            .eq('evaluation_period_id', period.id)
+            .eq('employee_id', selectedEmployee.id)
+            .maybeSingle();
+          if (lookupError) throw lookupError;
+          if (existingRow) savedEvaluationId = (existingRow as { id: string }).id;
+        }
+        if (savedEvaluationId) {
+          const { error: updateError } = await supabase.from(table).update(values).eq('id', savedEvaluationId);
+          if (updateError) throw updateError;
+        } else {
+          const { data: inserted, error: insertError } = await supabase.from(table).insert(values).select('id').maybeSingle();
+          if (insertError) throw insertError;
+          savedEvaluationId = inserted?.id ?? null;
+        }
+      }
       if (!savedEvaluationId) throw new Error('No se pudo identificar la evaluación guardada.');
-      if (!evaluationId && !currentEvaluationId && result.data?.id) setCurrentEvaluationId(result.data.id);
+      setCurrentEvaluationId(savedEvaluationId);
 
       const competenciesTable = employeeType === 'administrativo' ? 'final_evaluation_competencies' : 'operative_final_evaluation_competencies';
       const competencyRows = competencies.map((competency) => ({
@@ -368,7 +387,10 @@ export function FinalEvaluationForm({ employeeType, evaluationId = null, onBack 
       setMessageType('success');
     } catch (error) {
       console.error('Error saving final evaluation:', error);
-      setMessage(error instanceof Error ? error.message : 'No se pudo guardar la evaluación.');
+      const errorMessage = error instanceof Error
+        ? error.message
+        : (error as { message?: string } | null)?.message || 'No se pudo guardar la evaluación.';
+      setMessage(errorMessage);
       setMessageType('error');
     } finally {
       setGeneratingPdf(false);
