@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Loader2, FileSpreadsheet, Search, Users } from 'lucide-react';
+import { Loader2, FileSpreadsheet, Search, Users, ChevronLeft, ChevronRight } from 'lucide-react';
+import * as XLSX from 'xlsx';
 import { supabase } from '../../lib/supabase';
 import { useCompany } from '../../contexts/CompanyContext';
 import { useAuth } from '../../contexts/AuthContext';
@@ -61,6 +62,9 @@ export function EvaluationSummaryTab() {
   const [search, setSearch] = useState('');
   const [typeFilter, setTypeFilter] = useState('');
   const [yearFilter, setYearFilter] = useState<string>('');
+  const [page, setPage] = useState(1);
+
+  const PAGE_SIZE = 25;
 
   useEffect(() => { loadData(); }, [activeCompany?.id, allCompanies.length, systemUser?.role]);
 
@@ -211,6 +215,14 @@ export function EvaluationSummaryTab() {
     return matchSearch && matchType;
   }), [rows, search, typeFilter]);
 
+  useEffect(() => { setPage(1); }, [search, typeFilter, yearFilter, data]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredRows.length / PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+  const pageRows = filteredRows.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+
+  const goToPage = (p: number) => setPage(Math.min(Math.max(1, p), totalPages));
+
   const handleExportExcel = () => {
     setExporting(true);
     try {
@@ -228,9 +240,9 @@ export function EvaluationSummaryTab() {
         'Promedio de desempeno total',
         'Criterio de la escala de cumplimiento',
       ];
-      const csvRows = [headers.join(',')];
+      const aoa: (string | number)[][] = [headers];
       for (const r of filteredRows) {
-        const values = [
+        aoa.push([
           r.fullName,
           fmtDate(r.hireDate),
           r.position,
@@ -243,22 +255,17 @@ export function EvaluationSummaryTab() {
           r.avgCompetencies,
           r.totalScore,
           r.criterion,
-        ];
-        csvRows.push(values.map((v) => {
-          const s = String(v);
-          return s.includes(',') || s.includes('"') || s.includes('\n') ? `"${s.replace(/"/g, '""')}"` : s;
-        }).join(','));
+        ]);
       }
-      const csv = '\uFEFF' + csvRows.join('\n');
-      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = `resumen_evaluaciones_${new Date().toISOString().slice(0, 10)}.csv`;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      URL.revokeObjectURL(url);
+      const ws = XLSX.utils.aoa_to_sheet(aoa);
+      ws['!cols'] = [
+        { wch: 30 }, { wch: 14 }, { wch: 28 }, { wch: 20 }, { wch: 14 },
+        { wch: 12 }, { wch: 12 }, { wch: 12 }, { wch: 16 }, { wch: 22 },
+        { wch: 16 }, { wch: 30 },
+      ];
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'Resumen Evaluaciones');
+      XLSX.writeFile(wb, `resumen_evaluaciones_${new Date().toISOString().slice(0, 10)}.xlsx`);
     } finally {
       setExporting(false);
     }
@@ -325,10 +332,10 @@ export function EvaluationSummaryTab() {
             <p className="text-sm text-slate-400">No se encontraron empleados.</p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="overflow-auto max-h-[65vh]">
             <table className="w-full">
-              <thead>
-                <tr className="bg-slate-50 border-b border-slate-100">
+              <thead className="sticky top-0 z-10">
+                <tr className="bg-slate-50 border-b border-slate-200 shadow-sm">
                   <th className="text-left text-xs font-semibold text-slate-500 uppercase tracking-wide px-4 py-3">Nombre del colaborador</th>
                   <th className="text-left text-xs font-semibold text-slate-500 uppercase tracking-wide px-4 py-3">Fecha de Ingreso</th>
                   <th className="text-left text-xs font-semibold text-slate-500 uppercase tracking-wide px-4 py-3">Posicion</th>
@@ -344,7 +351,7 @@ export function EvaluationSummaryTab() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-50">
-                {filteredRows.map((r) => (
+                {pageRows.map((r) => (
                   <tr key={r.employeeId} className="hover:bg-slate-50 transition-colors">
                     <td className="px-4 py-3 text-sm font-medium text-slate-800">{r.fullName}</td>
                     <td className="px-4 py-3 text-sm text-slate-600">{fmtDate(r.hireDate)}</td>
@@ -366,10 +373,47 @@ export function EvaluationSummaryTab() {
         )}
       </div>
 
-      {filteredRows.length > 0 && (
-        <p className="text-xs text-slate-400 text-center">
-          Mostrando {filteredRows.length} de {rows.length} empleados
-        </p>
+      {!loading && filteredRows.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-3 px-2">
+          <p className="text-xs text-slate-500">
+            Mostrando {(currentPage - 1) * PAGE_SIZE + 1}–{Math.min(currentPage * PAGE_SIZE, filteredRows.length)} de {filteredRows.length} empleados
+          </p>
+          <div className="flex items-center gap-1">
+            <button
+              onClick={() => goToPage(currentPage - 1)}
+              disabled={currentPage === 1}
+              className="flex items-center gap-1 px-3 py-1.5 text-sm rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 transition disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              <ChevronLeft className="w-4 h-4" />
+              Anterior
+            </button>
+            {Array.from({ length: totalPages }, (_, i) => i + 1)
+              .filter((p) => p === 1 || p === totalPages || Math.abs(p - currentPage) <= 1)
+              .map((p, idx, arr) => (
+                <span key={p} className="flex items-center">
+                  {idx > 0 && arr[idx - 1] !== p - 1 && <span className="px-1 text-slate-400">…</span>}
+                  <button
+                    onClick={() => goToPage(p)}
+                    className={`w-8 h-8 text-sm rounded-lg transition ${
+                      p === currentPage
+                        ? 'bg-blue-600 text-white font-semibold'
+                        : 'text-slate-600 hover:bg-slate-100'
+                    }`}
+                  >
+                    {p}
+                  </button>
+                </span>
+              ))}
+            <button
+              onClick={() => goToPage(currentPage + 1)}
+              disabled={currentPage === totalPages}
+              className="flex items-center gap-1 px-3 py-1.5 text-sm rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 transition disabled:opacity-40 disabled:cursor-not-allowed"
+            >
+              Siguiente
+              <ChevronRight className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
       )}
     </div>
   );
