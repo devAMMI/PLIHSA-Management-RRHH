@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react';
-import { BarChart2, Users, ClipboardCheck, TrendingUp, Award, AlertCircle, Clock, CheckCircle, FileText, Building } from 'lucide-react';
+import { BarChart2, Users, ClipboardCheck, TrendingUp, Award, AlertCircle, Clock, CheckCircle, FileText, Building, ClipboardList } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
+import { useAuth } from '../../contexts/AuthContext';
+import { EvaluationSummaryTab } from './EvaluationSummaryTab';
 
 interface DeptStat {
   department: string;
@@ -43,12 +45,14 @@ const RATING_COLORS: Record<string, { bg: string; bar: string; text: string }> =
 };
 
 export function ReportesView() {
+  const { systemUser } = useAuth();
+  const canSeeEvaluationSummary = ['superadmin', 'admin', 'rrhh'].includes(systemUser?.role || '');
   const [summary, setSummary] = useState<Summary | null>(null);
   const [deptStats, setDeptStats] = useState<DeptStat[]>([]);
   const [ratingStats, setRatingStats] = useState<RatingStat[]>([]);
   const [reviews, setReviews] = useState<ReviewRow[]>([]);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState<'general' | 'departamentos' | 'calificaciones' | 'revisiones'>('general');
+  const [activeTab, setActiveTab] = useState<'resumen' | 'general' | 'departamentos' | 'calificaciones' | 'revisiones'>(canSeeEvaluationSummary ? 'resumen' : 'general');
 
   useEffect(() => {
     loadData();
@@ -207,6 +211,7 @@ export function ReportesView() {
   const maxDept = deptStats.length > 0 ? Math.max(...deptStats.map(d => d.total)) : 1;
 
   const tabs = [
+    ...(canSeeEvaluationSummary ? [{ id: 'resumen' as const, label: 'Resumen Evaluaciones', icon: ClipboardList }] : []),
     { id: 'general', label: 'General', icon: BarChart2 },
     { id: 'departamentos', label: 'Departamentos', icon: Building },
     { id: 'calificaciones', label: 'Calificaciones', icon: Award },
@@ -253,6 +258,11 @@ export function ReportesView() {
           );
         })}
       </div>
+
+      {/* Resumen Evaluaciones Tab (admin only) */}
+      {activeTab === 'resumen' && canSeeEvaluationSummary && (
+        <EvaluationSummaryTab />
+      )}
 
       {/* General Tab */}
       {activeTab === 'general' && summary && (
