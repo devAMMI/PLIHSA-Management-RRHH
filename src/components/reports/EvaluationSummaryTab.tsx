@@ -1,8 +1,20 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Loader2, FileSpreadsheet, Search, Users } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { useCompany } from '../../contexts/CompanyContext';
 import { useAuth } from '../../contexts/AuthContext';
+
+type FinalEvalRef = { id: string; employee_id: string; created_at: string; evalDate: string | null };
+
+type RawData = {
+  employees: any[];
+  reviewRecords: { employee_id: string; year: number | null }[];
+  adminDefRecords: { employee_id: string; year: number | null }[];
+  opDefRecords: { employee_id: string; year: number | null }[];
+  finalEvals: FinalEvalRef[];
+  goalsByEval: Map<string, number[]>;
+  compByEval: Map<string, number[]>;
+};
 
 type SummaryRow = {
   employeeId: string;
@@ -10,6 +22,7 @@ type SummaryRow = {
   hireDate: string;
   position: string;
   department: string;
+  employeeType: 'administrativo' | 'operativo' | '';
   goalsDefined: boolean;
   reviewDone: boolean;
   finalDone: boolean;
@@ -17,6 +30,11 @@ type SummaryRow = {
   avgCompetencies: string;
   totalScore: string;
   criterion: string;
+};
+
+const TYPE_LABELS: Record<string, string> = {
+  administrativo: 'Administrativo',
+  operativo: 'Operativo',
 };
 
 const criterionLabel = (score: number): string => {
@@ -31,17 +49,22 @@ const yesNo = (value: boolean) => (value ? 'Si' : 'No');
 const fmtDate = (value: string) =>
   value ? new Date(`${value}T00:00:00`).toLocaleDateString('es-HN') : '—';
 
+const yearOf = (dateValue: string | null | undefined) =>
+  dateValue ? new Date(dateValue).getFullYear() : null;
+
 export function EvaluationSummaryTab() {
   const { activeCompany, allCompanies } = useCompany();
   const { systemUser } = useAuth();
-  const [rows, setRows] = useState<SummaryRow[]>([]);
+  const [data, setData] = useState<RawData | null>(null);
   const [loading, setLoading] = useState(true);
   const [exporting, setExporting] = useState(false);
   const [search, setSearch] = useState('');
+  const [typeFilter, setTypeFilter] = useState('');
+  const [yearFilter, setYearFilter] = useState<string>('');
 
-  useEffect(() => { loadSummary(); }, [activeCompany?.id, allCompanies.length, systemUser?.role]);
+  useEffect(() => { loadData(); }, [activeCompany?.id, allCompanies.length, systemUser?.role]);
 
-  const loadSummary = async () => {
+  const loadData = async () => {
     setLoading(true);
     try {
       const isRrhh = systemUser?.role === 'rrhh';
@@ -58,37 +81,29 @@ export function EvaluationSummaryTab() {
 
       const [empRes, reviewsRes, adminDefsRes, opDefsRes, adminFinalRes, opFinalRes] = await Promise.all([
         employeeQuery,
-        supabase.from('june_reviews').select('employee_id, status').eq('status', 'completed'),
-        supabase.from('goal_definitions').select('employee_id'),
-        supabase.from('operative_goal_definitions').select('employee_id'),
-        supabase.from('final_administrative_evaluations').select('id, employee_id, created_at').eq('workflow_status', 'completed'),
-        supabase.from('operative_evaluations').select('id, employee_id, created_at').eq('workflow_status', 'completed'),
+        supabase.from('june_reviews').select('employee_id, status, review_date, created_at').eq('status', 'completed'),
+        supabase.from('goal_definitions').select('employee_id, created_at'),
+        supabase.from('operative_goal_definitions').select('employee_id, created_at'),
+        supabase.from('final_administrative_evaluations').select('id, employee_id, created_at, evaluation_date').eq('workflow_status', 'completed'),
+        supabase.from('operative_evaluations').select('id, employee_id, created_at, review_date').eq('workflow_status', 'completed'),
       ]);
 
       for (const res of [empRes, reviewsRes, adminDefsRes, opDefsRes, adminFinalRes, opFinalRes]) {
         if (res.error) throw res.error;
       }
 
-      const employees = (empRes.data as any[]) || [];
-      const reviewEmployeeIds = new Set((((reviewsRes.data as any[]) || []).map((r) => r.employee_id)));
-      const adminDefIds = new Set((((adminDefsRes.data as any[]) || []).map((d) => d.employee_id)));
-      const opDefIds = new Set((((opDefsRes.data as any[]) || []).map((d) => d.employee_id)));
-
-      const finalEvals = [
-        ...(((adminFinalRes.data as any[]) || []) as { id: string; employee_id: string; created_at: string }[]),
-        ...(((opFinalRes.data as any[]) || []) as { id: string; employee_id: string; created_at: string }[]),
+      const finalEvals: FinalEvalRef[] = [
+        ...(((adminFinalRes.data as any[]) || []).map((f) => ({
+          id: f.id, employee_id: f.employee_id, created_at: f.created_at,
+          evalDate: f.evaluation_date || (f.created_at ? f.created_at.slice(0, 10) : null),
+        }))),
+        ...(((opFinalRes.data as any[]) || []).map((f) => ({
+          id: f.id, employee_id: f.employee_id, created_at: f.created_at,
+          evalDate: f.review_date || (f.created_at ? f.created_at.slice(0, 10) : null),
+        }))),
       ];
 
-      // Latest completed final evaluation per employee (by creation date)
-      const latestEval = new Map<string, { id: string; created_at: string }>();
-      for (const evalRow of finalEvals) {
-        const current = latestEval.get(evalRow.employee_id);
-        if (!current || new Date(evalRow.created_at) > new Date(current.created_at)) {
-          latestEval.set(evalRow.employee_id, evalRow);
-        }
-      }
-      const evalIds = Array.from(new Set(Array.from(latestEval.values()).map((e) => e.id)));
-
+      const evalIds = Array.from(new Set(finalEvals.map((e) => e.id)));
       const [adminGoalsRes, opGoalsRes, adminCompRes, opCompRes] = await Promise.all([
         evalIds.length ? supabase.from('final_evaluation_individual_goals').select('evaluation_id, numeric_score').in('evaluation_id', evalIds) : Promise.resolve({ data: [], error: null } as any),
         evalIds.length ? supabase.from('operative_evaluation_goals').select('evaluation_id, numeric_score').in('evaluation_id', evalIds) : Promise.resolve({ data: [], error: null } as any),
@@ -114,46 +129,87 @@ export function EvaluationSummaryTab() {
         compByEval.set(row.evaluation_id, list);
       }
 
-      const summaryRows: SummaryRow[] = employees.map((e) => {
-        const evalId = latestEval.get(e.id)?.id;
-        const finalDone = Boolean(evalId);
-        const goalScores = evalId ? (goalsByEval.get(evalId) || []) : [];
-        const compScores = evalId ? (compByEval.get(evalId) || []) : [];
-        const avgGoals = goalScores.length ? goalScores.reduce((a, b) => a + b, 0) / goalScores.length : null;
-        const avgComp = compScores.length ? compScores.reduce((a, b) => a + b, 0) / compScores.length : null;
-        const total = avgGoals != null && avgComp != null ? (avgGoals * 0.6) + (avgComp * 0.4) : null;
-
-        return {
-          employeeId: e.id,
-          fullName: `${e.first_name || ''} ${e.last_name || ''}`.trim(),
-          hireDate: e.hire_date || '',
-          position: e.position || '',
-          department: e.departments?.name || '',
-          goalsDefined: e.employee_type === 'operativo' ? opDefIds.has(e.id) : adminDefIds.has(e.id),
-          reviewDone: reviewEmployeeIds.has(e.id),
-          finalDone,
-          avgGoals: avgGoals != null ? avgGoals.toFixed(1) : '—',
-          avgCompetencies: avgComp != null ? avgComp.toFixed(1) : '—',
-          totalScore: total != null ? total.toFixed(1) : '—',
-          criterion: total != null ? criterionLabel(Math.round(total)) : '—',
-        };
+      setData({
+        employees: (empRes.data as any[]) || [],
+        reviewRecords: (((reviewsRes.data as any[]) || [])).map((r) => ({
+          employee_id: r.employee_id,
+          year: yearOf(r.review_date) ?? yearOf(r.created_at),
+        })),
+        adminDefRecords: (((adminDefsRes.data as any[]) || [])).map((d) => ({ employee_id: d.employee_id, year: yearOf(d.created_at) })),
+        opDefRecords: (((opDefsRes.data as any[]) || [])).map((d) => ({ employee_id: d.employee_id, year: yearOf(d.created_at) })),
+        finalEvals,
+        goalsByEval,
+        compByEval,
       });
-
-      setRows(summaryRows);
     } catch (err) {
       console.error('Error loading evaluation summary:', err);
-      setRows([]);
+      setData(null);
     } finally {
       setLoading(false);
     }
   };
 
-  const filteredRows = rows.filter((r) => {
-    const match = !search ||
+  const availableYears = useMemo(() => {
+    if (!data) return [];
+    const years = new Set<number>();
+    for (const r of data.reviewRecords) if (r.year) years.add(r.year);
+    for (const r of data.adminDefRecords) if (r.year) years.add(r.year);
+    for (const r of data.opDefRecords) if (r.year) years.add(r.year);
+    for (const f of data.finalEvals) { const y = yearOf(f.evalDate); if (y) years.add(y); }
+    return Array.from(years).sort((a, b) => b - a);
+  }, [data]);
+
+  const rows: SummaryRow[] = useMemo(() => {
+    if (!data) return [];
+    const selectedYear = yearFilter ? Number(yearFilter) : null;
+
+    const hasRecord = (records: { employee_id: string; year: number | null }[], employeeId: string) =>
+      records.some((r) => r.employee_id === employeeId && (selectedYear === null || r.year === selectedYear));
+
+    // Latest completed final evaluation per employee, restricted to the selected year when set
+    const latestEval = new Map<string, FinalEvalRef>();
+    for (const evalRow of data.finalEvals) {
+      if (selectedYear !== null && yearOf(evalRow.evalDate) !== selectedYear) continue;
+      const current = latestEval.get(evalRow.employee_id);
+      if (!current || new Date(evalRow.created_at) > new Date(current.created_at)) {
+        latestEval.set(evalRow.employee_id, evalRow);
+      }
+    }
+
+    return data.employees.map((e) => {
+      const evalRef = latestEval.get(e.id);
+      const finalDone = Boolean(evalRef);
+      const goalScores = evalRef ? (data.goalsByEval.get(evalRef.id) || []) : [];
+      const compScores = evalRef ? (data.compByEval.get(evalRef.id) || []) : [];
+      const avgGoals = goalScores.length ? goalScores.reduce((a, b) => a + b, 0) / goalScores.length : null;
+      const avgComp = compScores.length ? compScores.reduce((a, b) => a + b, 0) / compScores.length : null;
+      const total = avgGoals != null && avgComp != null ? (avgGoals * 0.6) + (avgComp * 0.4) : null;
+
+      return {
+        employeeId: e.id,
+        fullName: `${e.first_name || ''} ${e.last_name || ''}`.trim(),
+        hireDate: e.hire_date || '',
+        position: e.position || '',
+        department: e.departments?.name || '',
+        employeeType: (e.employee_type || '') as SummaryRow['employeeType'],
+        goalsDefined: hasRecord(e.employee_type === 'operativo' ? data.opDefRecords : data.adminDefRecords, e.id),
+        reviewDone: hasRecord(data.reviewRecords, e.id),
+        finalDone,
+        avgGoals: avgGoals != null ? avgGoals.toFixed(1) : '—',
+        avgCompetencies: avgComp != null ? avgComp.toFixed(1) : '—',
+        totalScore: total != null ? total.toFixed(1) : '—',
+        criterion: total != null ? criterionLabel(Math.round(total)) : '—',
+      };
+    });
+  }, [data, yearFilter]);
+
+  const filteredRows = useMemo(() => rows.filter((r) => {
+    const matchSearch = !search ||
       r.fullName.toLowerCase().includes(search.toLowerCase()) ||
       r.position.toLowerCase().includes(search.toLowerCase());
-    return match;
-  });
+    const matchType = !typeFilter || r.employeeType === typeFilter;
+    return matchSearch && matchType;
+  }), [rows, search, typeFilter]);
 
   const handleExportExcel = () => {
     setExporting(true);
@@ -163,6 +219,7 @@ export function EvaluationSummaryTab() {
         'Fecha de Ingreso',
         'Posicion del Colaborador',
         'Departamento',
+        'Tipo de Empleado',
         'Definicion de metas',
         'Revision de Metas',
         'Evaluacion Final',
@@ -178,6 +235,7 @@ export function EvaluationSummaryTab() {
           fmtDate(r.hireDate),
           r.position,
           r.department,
+          TYPE_LABELS[r.employeeType] || r.employeeType,
           yesNo(r.goalsDefined),
           yesNo(r.reviewDone),
           yesNo(r.finalDone),
@@ -219,8 +277,27 @@ export function EvaluationSummaryTab() {
             className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-lg text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition"
           />
         </div>
+        <select
+          value={typeFilter}
+          onChange={(e) => setTypeFilter(e.target.value)}
+          className="px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-lg text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
+        >
+          <option value="">Todos los tipos</option>
+          <option value="administrativo">Administrativo</option>
+          <option value="operativo">Operativo</option>
+        </select>
+        <select
+          value={yearFilter}
+          onChange={(e) => setYearFilter(e.target.value)}
+          className="px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-lg text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
+        >
+          <option value="">Todos los años</option>
+          {availableYears.map((year) => (
+            <option key={year} value={String(year)}>{year}</option>
+          ))}
+        </select>
         <button
-          onClick={loadSummary}
+          onClick={loadData}
           disabled={loading}
           className="flex items-center gap-2 px-4 py-2.5 bg-slate-600 text-white rounded-lg hover:bg-slate-700 transition text-sm font-medium shadow-sm disabled:opacity-50"
         >
@@ -256,6 +333,7 @@ export function EvaluationSummaryTab() {
                   <th className="text-left text-xs font-semibold text-slate-500 uppercase tracking-wide px-4 py-3">Fecha de Ingreso</th>
                   <th className="text-left text-xs font-semibold text-slate-500 uppercase tracking-wide px-4 py-3">Posicion</th>
                   <th className="text-left text-xs font-semibold text-slate-500 uppercase tracking-wide px-4 py-3">Departamento</th>
+                  <th className="text-center text-xs font-semibold text-slate-500 uppercase tracking-wide px-4 py-3">Tipo</th>
                   <th className="text-center text-xs font-semibold text-slate-500 uppercase tracking-wide px-4 py-3">Def. Metas</th>
                   <th className="text-center text-xs font-semibold text-slate-500 uppercase tracking-wide px-4 py-3">Rev. Metas</th>
                   <th className="text-center text-xs font-semibold text-slate-500 uppercase tracking-wide px-4 py-3">Eval. Final</th>
@@ -272,6 +350,7 @@ export function EvaluationSummaryTab() {
                     <td className="px-4 py-3 text-sm text-slate-600">{fmtDate(r.hireDate)}</td>
                     <td className="px-4 py-3 text-sm text-slate-600">{r.position || '—'}</td>
                     <td className="px-4 py-3 text-sm text-slate-600">{r.department || '—'}</td>
+                    <td className="px-4 py-3 text-center text-sm text-slate-600">{TYPE_LABELS[r.employeeType] || r.employeeType || '—'}</td>
                     <td className="px-4 py-3 text-center"><YesNoBadge value={r.goalsDefined} /></td>
                     <td className="px-4 py-3 text-center"><YesNoBadge value={r.reviewDone} /></td>
                     <td className="px-4 py-3 text-center"><YesNoBadge value={r.finalDone} /></td>
