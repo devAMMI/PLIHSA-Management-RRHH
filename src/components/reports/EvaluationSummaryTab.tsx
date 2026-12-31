@@ -229,15 +229,15 @@ export function EvaluationSummaryTab() {
       const headers = [
         'Nombre del colaborador',
         'Fecha de Ingreso',
-        'Posicion del Colaborador',
+        'Posición del Colaborador',
         'Departamento',
         'Tipo de Empleado',
-        'Definicion de metas',
-        'Revision de Metas',
-        'Evaluacion Final',
-        'Promedio de calificacion evaluacion de metas',
-        'Promedio de calificacion evaluacion de competencias conductuales y habilidades tecnicas',
-        'Promedio de desempeno total',
+        'Definición de metas',
+        'Revisión de Metas',
+        'Evaluación Final',
+        'Promedio de calificación evaluación de metas',
+        'Promedio de calificación evaluación de competencias conductuales y habilidades técnicas',
+        'Promedio de desempeño total',
         'Criterio de la escala de cumplimiento',
       ];
       const aoa: (string | number)[][] = [headers];
